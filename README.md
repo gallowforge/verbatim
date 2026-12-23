@@ -244,7 +244,7 @@ The demo's `PATH` holds a stand-in for `ssh` that maps each demo machine to a lo
 | Ranking | FTS5 `rank` (BM25), with a snippet of up to 18 tokens around the match. A chat matched only by its title is listed once, not once per message. |
 | Queries | Each word is quoted and the words are ANDed, so punctuation in a query is safe. `--raw` passes FTS5 syntax through. |
 | Incremental builds | Every source file is fingerprinted by size and modification time. Only changed sources are imported again, and a Markdown file is rewritten only when its text changed. |
-| No loss on failure | A source is read completely before the rows it replaces are dropped, inside a savepoint. A full rebuild writes a new database beside the old one and swaps them when it is complete. |
+| No loss on failure | A source is read completely before the rows it replaces are dropped, inside a savepoint. A full rebuild writes a new database beside the old one and swaps them only when every source was read. |
 | Other machines | `rsync -a` over `ssh -o BatchMode=yes`, `*.jsonl` only, never `--delete`. Host names are tried in order until one answers. |
 | Resumed sessions | An `owners` table maps each message to the first session that had it, so a resumed Claude Code session stores each message once. |
 | Repeated exports | All ChatGPT exports of one account are merged by conversation id, newest copy first. claude.ai exports are merged the same way, later exports winning. |
@@ -266,7 +266,7 @@ The demo's `PATH` holds a stand-in for `ssh` that maps each demo machine to a lo
 | `verbatim ingest [dir]` | Unpack bundles of original claude.ai uploads (see [Supported formats](docs/FORMATS.md)) |
 | `mine.py run [N]`, `mine.py status` | Optional fact mining, and its progress |
 
-Every command exits with status 0 on success and 1 when something could not be done. You can also query the database directly, for example the ten longest Claude Code sessions:
+Every command exits with status 0 on success, 1 when something could not be done, and 2 for a command line it does not understand. You can also query the database directly, for example the ten longest Claude Code sessions:
 
 ```bash
 sqlite3 verbatim.db "SELECT title, n_messages FROM conversations WHERE source LIKE 'claude-code-%' ORDER BY n_messages DESC LIMIT 10"
@@ -349,7 +349,7 @@ One command runs everything CI runs:
 make verify
 ```
 
-It compiles every Python file and runs the 310 tests below with every warning turned into an error. The tests use only the standard library. Each one builds a throwaway archive from invented files in the real formats and runs the real commands on it.
+It compiles every Python file and runs the 312 tests below with every warning turned into an error. The tests use only the standard library. Each one builds a throwaway archive from invented files in the real formats and runs the real commands on it.
 
 | Suite | Tests | What it proves | Command |
 | --- | --- | --- | --- |
@@ -357,7 +357,7 @@ It compiles every Python file and runs the 310 tests below with every warning tu
 | ChatGPT importer | 19 | The `mapping` tree, regenerated answers, code and its output, images, split and repeated exports, two accounts | `python3 -m unittest discover -s tests -p test_chatgpt.py` |
 | Claude Code importer | 19 | Sessions, subagents, pasted images, system noise, resumed sessions, titles | `python3 -m unittest discover -s tests -p test_claude_code.py` |
 | Build | 22 | Collecting twice changes nothing, changed sources only, removed sources, the atomic full rebuild, upgrades of an old database | `python3 -m unittest discover -s tests -p test_build.py` |
-| Damage | 24 | Truncated exports, damaged zips, unknown formats, half an emoji, cut-off lines, a missing parent, a broken config | `python3 -m unittest discover -s tests -p test_damage.py` |
+| Damage | 26 | Truncated exports, damaged zips, unknown formats, half an emoji, cut-off lines, a missing parent, a broken config | `python3 -m unittest discover -s tests -p test_damage.py` |
 | Markdown copy | 13 | Front matter, folding, branches, renamed chats, links to files, unsafe titles | `python3 -m unittest discover -s tests -p test_markdown.py` |
 | Search | 41 | Matching, BM25 order, title matches, quoting, FTS5 syntax, every filter, colour, terminal width, read-only copies | `python3 -m unittest discover -s tests -p test_search.py` |
 | Check | 15 | Safe and not safe, the integrity check, a damaged index, a missing Markdown file, a damaged database file | `python3 -m unittest discover -s tests -p test_check.py` |
@@ -374,7 +374,7 @@ It compiles every Python file and runs the 310 tests below with every warning tu
 ## Limits
 
 - **Platforms.** Developed and proven on Linux (x86-64), where the suite passes on Python 3.9 to 3.15. macOS is written for and runs the same suite in CI with its own Python, `rsync` and nothing installed; that job is allowed to fail without failing the run, so look at its latest result before you rely on it. The launchd agent is parsed and its command run in the tests, and has not been loaded on a Mac. Windows is not supported: the launchers are symbolic links and collection uses `rsync` and SSH. Under WSL it is a Linux program; that is not tested.
-- **SQLite.** It needs SQLite 3.27 or newer with FTS5 inside Python, which is what Python has shipped for years. If yours lacks it, the first command says so.
+- **SQLite.** It needs SQLite 3.27 or newer with FTS5 inside Python, which is what Python has shipped for years. If yours lacks it, the first command says so. The suite ran on SQLite 3.50 to 3.54; older ones are covered by that rule, not by a test run.
 - **Formats.** The vendors do not version their exports and can change them without notice. Verbatim reads the structures in [Supported formats](docs/FORMATS.md), tested on invented files in those structures. A file in another structure is refused by name and nothing is lost, but it is not imported until Verbatim learns it. Team and Enterprise ChatGPT exports are not tested.
 - **Files and images.** A claude.ai export does not contain the files you uploaded, only their names. Images in Claude Code sessions and files inside a ChatGPT export are kept. The contents of images are not searched.
 - **Not imported.** claude.ai projects and memories, ChatGPT custom instructions, shared links and feedback. They stay in `sources/` as the vendor wrote them.

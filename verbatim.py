@@ -884,6 +884,17 @@ def build(full=False, quiet=False):
             write_if_changed(os.path.join(ROOT, conv['md_path']), render(conv, path_ids))
             new_paths.add(conv['md_path'])
             stats[conv['source']] += 1
+    if full and errors:
+        # The new database lacks every source that could not be read. Swapping it in would drop what the
+        # archive holds from them, so the old database stays and the new one is thrown away.
+        db.close()
+        for leftover in glob.glob(path + '*'):
+            os.remove(leftover)
+        for e in errors:
+            print(f'{PROG}: could not read {e}', file=sys.stderr)
+        print(f'{PROG}: the full rebuild was not applied, because it would have dropped what the archive holds from the\n'
+              '  sources named above. The database is as it was. Replace or remove those files, then run it again.', file=sys.stderr)
+        return len(errors)
     for rel in old_paths - new_paths:
         if not db.execute('SELECT 1 FROM conversations WHERE md_path=?', (rel,)).fetchone():
             try:

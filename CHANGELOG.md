@@ -10,7 +10,7 @@ This is a major version because the name of the program, of its files and of its
 
 ### Added
 
-- A test suite: 310 tests in `tests/`, standard library only, each on a throwaway archive built from invented files in the real formats. `make verify` runs everything CI runs.
+- A test suite: 312 tests in `tests/`, standard library only, each on a throwaway archive built from invented files in the real formats. `make verify` runs everything CI runs.
 - `verbatim check` now also proves the database is sound: SQLite's integrity check, the search index compared with the stored text, and every Markdown copy present. It exits with status 1 when anything is wrong.
 - The single-zip claude.ai export (`data-…-batch-0000.zip`) is recognised in the inbox, by its content.
 - ChatGPT exports split into `conversations-000.json`, `conversations-001.json` and so on are read.
@@ -50,7 +50,7 @@ Found by the new tests, each reproduced against version 1.0.0:
 - The parts of a large claude.ai export that each carry a `conversations.json` overwrote each other.
 - A zip that could only be unpacked in part was left half unpacked and read as a whole export on the next run.
 - A file sorted after `manifest-…` in the inbox was filed under a different export than the rest.
-- `build --full` left the Markdown files of chats that no longer existed. It also rebuilt the database in place; it now builds a new one beside the old one and swaps them at the end.
+- `build --full` left the Markdown files of chats that no longer existed. It also rebuilt the database in place, so a source that could not be read was dropped from the archive; it now builds a new database beside the old one and swaps them only when every source was read.
 - The search index could not be checked against the stored text, because the view it reads included parts that are never indexed.
 
 ### Removed

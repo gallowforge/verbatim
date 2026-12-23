@@ -65,6 +65,28 @@ class TruncatedExports(ArchiveCase):
         self.assertEqual([p.name for p in (self.ar.sources / 'chatgpt' / 'alex').iterdir() if p.is_dir()], ['export-1'])
         self.assertEqual(self.ar.sql('SELECT title FROM conversations WHERE source="chatgpt-alex"'), [('Also kept',)])
 
+    def test_a_full_rebuild_is_not_applied_while_a_source_cannot_be_read(self):
+        self.good_archive()
+        before = self.ar.snapshot()
+        cut_in_half(web_export(self.ar, [web_chat('n', 'Newer', [('human', 'q'), ('assistant', 'a')])], when='2026-02-01-1000'))
+        r = self.ar.run('build', '--full')
+        self.assertEqual(r.returncode, 1)
+        self.assertIn('could not read the claude.ai exports', r.stderr)
+        self.assertIn('the full rebuild was not applied', r.stderr)
+        self.assertEqual(self.ar.snapshot(), before)
+        self.assertEqual([p.name for p in self.ar.root.iterdir() if 'rebuild' in p.name], [])
+        self.assertTrue(self.ar.index_is_sound())
+        self.assertEqual(sorted(t for (t,) in self.ar.sql('SELECT title FROM conversations')), ['Also kept', 'Kept from before'])
+
+    def test_the_full_rebuild_goes_through_once_the_file_is_whole(self):
+        self.good_archive()
+        bad = cut_in_half(web_export(self.ar, [web_chat('n', 'Newer', [('human', 'q'), ('assistant', 'a')])], when='2026-02-01-1000'))
+        self.assertEqual(self.ar.run('build', '--full').returncode, 1)
+        web_export(self.ar, [web_chat('n', 'Newer', [('human', 'q'), ('assistant', 'a')])], when='2026-02-01-1000')
+        self.assertTrue(bad.exists())
+        self.ar.build('--full')
+        self.assertEqual(sorted(t for (t,) in self.ar.sql('SELECT title FROM conversations')), ['Also kept', 'Kept from before', 'Newer'])
+
 
 class TruncatedInInbox(ArchiveCase):
     def test_a_cut_short_claude_zip_stays_in_the_inbox_and_out_of_sources(self):
