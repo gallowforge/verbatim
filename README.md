@@ -15,7 +15,7 @@ Every conversation you have had with claude.ai, ChatGPT and Claude Code, kept wo
 
 ## The problem
 
-The answer you need is in a chat you had months ago, and you do not remember where. It may be on claude.ai, in ChatGPT, or in a Claude Code session on another machine. Each of them searches only itself. Claude Code removes sessions that have been idle for 30 days unless you change a setting, and a chat you delete on a website is gone.
+The answer you need is in a chat you had months ago, and you do not remember where. It may be on claude.ai, in ChatGPT, or in a Claude Code session on another machine. Each of them searches only itself. Claude Code deletes session files older than 30 days unless you change a setting, and a chat you delete on a website is gone.
 
 Verbatim copies all of it into one folder on a machine you own and keeps it exactly as it was said: your words, the answers, the thinking, every tool call and its output, every edited prompt and regenerated answer. The text goes into one SQLite database with a full-text index, every chat also gets a Markdown file, and the raw files it copied are never edited. It is one Python file that uses only the standard library.
 
