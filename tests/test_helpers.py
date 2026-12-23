@@ -111,3 +111,7 @@ class Helpers(ArchiveCase):
         self.assertEqual(db.execute('SELECT x FROM t').fetchone()[0], 'kept')
         with self.assertRaises(self.v.sqlite3.OperationalError):
             db.execute("INSERT INTO t VALUES('no')")
+
+    def test_a_count_is_printed_with_the_right_noun(self):
+        self.assertEqual([self.v.count(n, 'chat') for n in (0, 1, 2)], ['0 chats', '1 chat', '2 chats'])
+        self.assertEqual(self.v.count('?', 'chat'), '? chats')

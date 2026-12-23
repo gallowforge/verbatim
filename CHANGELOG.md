@@ -10,7 +10,7 @@ This is a major version because the name of the program, of its files and of its
 
 ### Added
 
-- A test suite: 309 tests in `tests/`, standard library only, each on a throwaway archive built from invented files in the real formats. `make verify` runs everything CI runs.
+- A test suite: 310 tests in `tests/`, standard library only, each on a throwaway archive built from invented files in the real formats. `make verify` runs everything CI runs.
 - `verbatim check` now also proves the database is sound: SQLite's integrity check, the search index compared with the stored text, and every Markdown copy present. It exits with status 1 when anything is wrong.
 - The single-zip claude.ai export (`data-…-batch-0000.zip`) is recognised in the inbox, by its content.
 - ChatGPT exports split into `conversations-000.json`, `conversations-001.json` and so on are read.

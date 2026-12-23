@@ -16,7 +16,7 @@ class SafeToDelete(ArchiveCase):
         r = self.ar.run('check')
         self.assertEqual(r.returncode, 0)
         self.assertIn('  claude-web: export has 2 chats, archive has 2; newest export is 0 days old', r.stdout)
-        self.assertIn('  chatgpt-alex: export has 1 chats, archive has 1; newest export is 0 days old', r.stdout)
+        self.assertIn('  chatgpt-alex: export has 1 chat, archive has 1; newest export is 0 days old', r.stdout)
         self.assertEqual(r.stdout.count('SAFE: every chat in the export is in the archive'), 2)
         self.assertNotIn('NOT SAFE', r.stdout)
 
@@ -46,7 +46,7 @@ class SafeToDelete(ArchiveCase):
         self.ar.build()
         r = self.ar.run('check')
         self.assertEqual(r.returncode, 0)
-        self.assertIn('claude-web: export has 1 chats, archive has 1', r.stdout)
+        self.assertIn('claude-web: export has 1 chat, archive has 1', r.stdout)
 
     def test_only_the_newest_claude_export_is_compared_and_all_of_its_parts(self):
         web_export(self.ar, [web_chat('old', 'Old only', [('human', 'q'), ('assistant', 'a')])], when='2026-01-01-1000')

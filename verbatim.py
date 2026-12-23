@@ -98,6 +98,11 @@ def read_chats(path, key, vendor, label=None):
     return data
 
 
+def count(n, noun):
+    """'1 chat', '2 chats': a number with its noun."""
+    return f'{n} {noun}' + ('' if n == 1 else 's')
+
+
 def why(e):
     """An error in words: the tool's own messages as they are, anything else with the name of its kind."""
     return str(e) if isinstance(e, (DamagedExport, UnsupportedFormat)) else f'{type(e).__name__}: {e}'
@@ -1381,7 +1386,7 @@ def check(a):
         n = db.execute('SELECT count(*) FROM conversations').fetchone()[0]
     except sqlite3.DatabaseError:
         n = '?'
-    print(f'Database ({os.path.basename(DB)}, {n} chats):')
+    print(f'Database ({os.path.basename(DB)}, {count(n, "chat")}):')
     if problems:
         print(''.join(f'  DAMAGED: {p}\n' for p in problems) + f'  The sources are untouched: rebuild with "{PROG} build --full".')
     else:
@@ -1422,9 +1427,9 @@ def check(a):
         missing = ids - have
         unsafe += bool(missing)
         age = (dt.datetime.now() - dt.datetime.fromtimestamp(newest)).days
-        verdict = 'SAFE: every chat in the export is in the archive' if not missing else f'NOT SAFE: {len(missing)} chats from the export are missing'
+        verdict = 'SAFE: every chat in the export is in the archive' if not missing else f'NOT SAFE: {count(len(missing), "chat")} from the export {"is" if len(missing) == 1 else "are"} missing'
         nf = db.execute('SELECT count(*), sum(f.path IS NULL) FROM files f JOIN conversations c ON c.id=f.conv_id WHERE c.source=?', (src,)).fetchone()
-        print(f'  {src}: export has {len(ids)} chats, archive has {len(have)}; newest export is {age} days old')
+        print(f'  {src}: export has {count(len(ids), "chat")}, archive has {len(have)}; newest export is {count(age, "day")} old')
         print(f'      files: {nf[0] or 0} referenced, {nf[1] or 0} without the original file')
         print(f'      {verdict}' + ('' if age <= 2 or missing else ' (but request a fresh export first: chats newer than it are not covered)'))
     return 1 if unsafe else 0
