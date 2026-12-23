@@ -1,25 +1,24 @@
 #!/usr/bin/env python3
-"""Build a synthetic aih setup: fake exports and transcripts for a made-up user, "alex".
+"""Build a synthetic Verbatim setup: fake exports and transcripts for a made-up user, "alex".
 
 Everything here is invented. The chats are about neutral engineering topics, the hosts are
-placeholders and every address is from a documentation range. It exists so the README visuals,
-the smoke test and the benchmark run the real aih on data that belongs to nobody.
+placeholders and every address is from a documentation range. It exists so the README, the
+tests and the benchmark run the real Verbatim on data that belongs to nobody.
 
-  scripts/demo-data.py DEST              build DEST, a fake home folder (see the layout below)
-  scripts/demo-data.py DEST --bench N    also add N long generated sessions, for timing searches
+  scripts/demo-data.py DEST    build DEST, a fake home folder (see the layout below)
 
 Layout of DEST (it plays the part of /home/alex on the hub machine, "server"):
-  aih/                  a copy of aih.py, its `aih` symlink and aih.config.json
-  aih/inbox/            a claude.ai export zip and a ChatGPT export zip, waiting to be imported
+  verbatim/             a copy of verbatim.py, its `verbatim` and `aih` launchers and a config file
+  verbatim/inbox/       a claude.ai export zip and a ChatGPT export zip, waiting to be imported
   .claude/projects/     this machine's Claude Code transcripts
   .demo/machines/NAME/  the home folders of the other two machines, "desktop" and "laptop"
   .demo/bin/ssh         a stand-in for ssh that maps each host alias to one of those folders.
-                        "laptop-lan" never answers, so aih falls back to the "laptop" alias.
+                        "laptop-lan" never answers, so Verbatim falls back to the "laptop" alias.
 
 Then run the real thing:
-  HOME=DEST PATH=DEST/.demo/bin:$PATH DEST/aih/aih collect
+  HOME=DEST PATH=DEST/.demo/bin:$PATH DEST/verbatim/verbatim collect
 """
-import argparse, base64, datetime as dt, json, os, random, shutil, stat, struct, uuid, zipfile, zlib
+import argparse, base64, datetime as dt, json, os, platform, shutil, stat, struct, uuid, zipfile, zlib
 
 NS = uuid.UUID('f63090ed-d01a-4c1e-ad74-20aa5431cfdb')
 HOME_IN_PATHS = '/home/alex'
@@ -131,7 +130,7 @@ def claude_web_export():
                           "touches about 400 rows."),
         ]),
     ]
-    # A chat deleted on claude.ai: exports still list it, as an empty shell. aih must never import it.
+    # A chat deleted on claude.ai: exports still list it, as an empty shell. It must never be imported.
     shell = web_chat('web-deleted', '', '2026-01-05 09:12', [('human', ''), ('assistant', '')])
     for m in shell['chat_messages']:
         m['content'] = []
@@ -311,7 +310,7 @@ def claude_code(base, machines_dir):
 
     # laptop: full-text search for a notes CLI, and a Rust lifetime error
     notes = f'{HOME_IN_PATHS}/src/notes'
-    l1 = Session('laptop', notes, 'laptop-search', '2026-02-11 19:03', model='claude-opus-4-1', title='Add full-text search to the notes CLI')
+    l1 = Session('laptop', notes, 'laptop-search', '2026-02-11 19:03', model='claude-opus-4-1', title='Notes CLI: full-text search')
     l1.user("Add a `notes search` command. Storage is already SQLite. Rank results by relevance, and searching 'cafe' "
             "should also find 'café'.")
     l1.assistant(thinking('FTS5 ships with Python\'s sqlite3, so no new dependency. An external-content table over '
@@ -439,10 +438,10 @@ def zip_json(path, files):
             z.writestr(name, data if isinstance(data, str) else json.dumps(data, ensure_ascii=False))
 
 
-SSH_SHIM = r'''#!/usr/bin/env bash
+SSH_SHIM = r'''#!/bin/sh
 # Demo stand-in for ssh: every "host" is a folder under .demo/machines. rsync calls it as
 #   ssh [-o option]... HOST COMMAND...
-# "laptop-lan" never answers, like a laptop that is away from home, so aih tries the next alias.
+# "laptop-lan" never answers, like a laptop that is away from home, so the next alias is tried.
 machines="$(cd "$(dirname "$0")/../machines" && pwd)"
 while [ $# -gt 0 ]; do
   case "$1" in -o|-p|-l|-i|-F) shift 2 ;; -*) shift ;; *) break ;; esac
@@ -457,70 +456,34 @@ cd "$machines/$m" && HOME="$machines/$m" exec sh -c "$*"
 '''
 
 
-# ------------------------------------------------------------------ benchmark sessions
-def bench(dest_sources, n_sessions, seed=7):
-    """N generated sessions of 50 messages each, straight into sources/ (no collect needed)."""
-    rnd = random.Random(seed)
-    words = (
-        'the a to and of in is it for that you with on this be as are can if not use your or but at from by an '
-        'will so when what all one have more which then there would only file run need just like time add each '
-        'make way want new same should first set work data value error code line test list name case build start '
-        'change check call return output input query index table row column search token tokenizer fts5 sqlite '
-        'database schema migration backup restore server client proxy caddy nginx certificate renewal tls dns port '
-        'docker compose container image volume network healthcheck restart service timer systemd cron journal log '
-        'rust lifetime borrow struct trait async await future python asyncio task group gather exception typescript '
-        'react component state hook css grid flex layout breakpoint media query git rebase merge branch commit push '
-        'postgres explain analyze partial btree vacuum cache latency throughput memory cpu thread process signal '
-        'kernel linux shell bash script variable path config yaml json toml parse format regex unicode accent '
-        'diacritics ranking bm25 snippet highlight prefix phrase near match prompt model answer context window'
-    ).split()
-    weights = [1 / (i + 1) ** 0.9 for i in range(len(words))]
-    base = os.path.join(dest_sources, 'claude-code', 'bench', '-home-alex-bench')
-    os.makedirs(base, exist_ok=True)
-    t0 = epoch('2024-01-01T00:00:00')
-    for s in range(n_sessions):
-        sid = uid(f'bench/{s}')
-        prev, lines = None, []
-        for m in range(50):
-            text = ' '.join(rnd.choices(words, weights, k=rnd.randint(25, 140)))
-            u = uid(f'bench/{s}/{m}')
-            role = 'user' if m % 2 == 0 else 'assistant'
-            stamp = dt.datetime.fromtimestamp(t0 + s * 3600 + m * 40, dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.000Z')
-            msg = {'role': role, 'content': text if role == 'user' else [{'type': 'text', 'text': text}]}
-            lines.append(json.dumps({'parentUuid': prev, 'type': role, 'message': msg, 'uuid': u, 'timestamp': stamp,
-                                     'sessionId': sid, 'cwd': '/home/alex/bench'}))
-            prev = u
-        p = os.path.join(base, sid + '.jsonl')
-        with open(p, 'w') as f:
-            f.write('\n'.join(lines) + '\n')
-        os.utime(p, (t0 + s * 3600, t0 + s * 3600))
-    return words
-
-
 # ------------------------------------------------------------------ main
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('dest')
-    ap.add_argument('--aih', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'aih.py'))
-    ap.add_argument('--bench', type=int, default=0, metavar='N')
+    ap.add_argument('--script', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'verbatim.py'),
+                    help='the verbatim.py to copy in (default: the one in this repository)')
+    ap.add_argument('--hub-hostname', default=platform.node(),
+                    help='the OS hostname that plays "server" (default: this machine)')
     a = ap.parse_args()
     base = os.path.abspath(a.dest)
     if os.path.exists(base) and os.listdir(base):
         raise SystemExit(f'{base} is not empty')
-    app = os.path.join(base, 'aih')
+    app = os.path.join(base, 'verbatim')
     os.makedirs(os.path.join(app, 'inbox'), exist_ok=True)
-    shutil.copy2(a.aih, os.path.join(app, 'aih.py'))
-    os.symlink('aih.py', os.path.join(app, 'aih'))
-    json.dump({'user_name': 'Alex',
-               'machines': {'desktop': ['desktop-lan', 'desktop'], 'laptop': ['laptop-lan', 'laptop'], 'server': ['server']},
-               'hostnames': {os.uname().nodename: 'server'},
-               'hub': 'server'}, open(os.path.join(app, 'aih.config.json'), 'w'), indent=2)
+    shutil.copy2(a.script, os.path.join(app, 'verbatim.py'))
+    for launcher in ('verbatim', 'aih'):
+        os.symlink('verbatim.py', os.path.join(app, launcher))
+    with open(os.path.join(app, 'verbatim.config.json'), 'w') as f:
+        json.dump({'user_name': 'Alex',
+                   'machines': {'desktop': ['desktop-lan', 'desktop'], 'laptop': ['laptop-lan', 'laptop'], 'server': ['server']},
+                   'hostnames': {a.hub_hostname: 'server'},
+                   'hub': 'server'}, f, indent=2)
 
     machines = os.path.join(base, '.demo', 'machines')
     claude_code(base, machines)
 
     old = dt.datetime.now().timestamp() - 600  # dropped ten minutes ago, so collect treats them as complete
-    web = os.path.join(app, 'inbox', 'conversations-1.zip')
+    web = os.path.join(app, 'inbox', 'data-2026-03-14-09-30-00-batch-0000.zip')  # named as claude.ai names it
     zip_json(web, {'conversations.json': claude_web_export(),
                    'users.json': [{'uuid': uid('account'), 'full_name': 'Alex', 'email_address': 'alex@example.com'}]})
     gpt = os.path.join(app, 'inbox', 'chatgpt-export.zip')
@@ -532,12 +495,11 @@ def main():
 
     shim = os.path.join(base, '.demo', 'bin', 'ssh')
     os.makedirs(os.path.dirname(shim), exist_ok=True)
-    open(shim, 'w').write(SSH_SHIM)
+    with open(shim, 'w') as f:
+        f.write(SSH_SHIM)
     os.chmod(shim, os.stat(shim).st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
 
-    if a.bench:
-        bench(os.path.join(app, 'sources'), a.bench)
-    print(f'demo ready: HOME={base} PATH={os.path.dirname(shim)}:$PATH {app}/aih collect')
+    print(f'demo ready: HOME={base} PATH={os.path.dirname(shim)}:$PATH {app}/verbatim collect')
 
 
 if __name__ == '__main__':
