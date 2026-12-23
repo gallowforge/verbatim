@@ -29,11 +29,9 @@ jobs:
         run: make verify
 
   macos:
-    # The same suite with the Python that macOS ships, nothing installed. It is allowed to fail
-    # without turning the run red until it has passed here once: see "Limits" in the README.
+    # The same suite with the Python that macOS ships, nothing installed.
     name: macOS, system Python
     runs-on: macos-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v7
       - name: Everything `make verify` runs
