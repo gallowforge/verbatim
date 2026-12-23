@@ -1,7 +1,10 @@
 # Your data never goes in the repository.
+verbatim.db
+verbatim.db-*
 archive.db
 archive.db-*
 *.db
+*.db.rebuild*
 chats/
 raw/
 sources/
@@ -10,12 +13,13 @@ mining/
 INDEX.md
 collect.log
 *.log
+verbatim.config.json
 aih.config.json
 
+# Python
 __pycache__/
 *.pyc
 .venv/
 
-
-# README image build output (textures and frames)
+# README image build output
 docs/readme/.build/

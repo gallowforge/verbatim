@@ -15,13 +15,13 @@ Two stages, both resumable (a usage limit just stops the run; the next run conti
                says. Order of trust: the profile > newer chats > older chats. Old chats only ADD what the
                profile lacks; contradictions are listed, never applied. Output: one note per section in the
                inbox folder, for a person (or an agent) to fold in.
-Configure under "mining" in aih.config.json. Schedule nightly, for example with contrib/systemd/aih-mine.timer.
+Configure under "mining" in verbatim.config.json. Schedule nightly, for example with
+contrib/systemd/verbatim-mine.timer. This is the one part of Verbatim that sends text to a model.
 """
-import collections, datetime as dt, glob, hashlib, json, os, re, sqlite3, subprocess, sys, time
+import collections, datetime as dt, glob, hashlib, json, os, pathlib, re, shutil, sqlite3, subprocess, sys, time
 
-ROOT = os.path.dirname(os.path.realpath(__file__))
-sys.path.insert(0, ROOT)
-from aih import CONFIG, DB  # noqa: E402  (shares aih's config file and database)
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+from verbatim import CONFIG, DB, ROOT, read_only_uri  # noqa: E402  (shares Verbatim's config file, database and archive folder)
 
 CFG = CONFIG.get('mining', {})
 OUT = os.path.join(ROOT, 'mining')
@@ -29,8 +29,12 @@ FACTS = os.path.join(OUT, 'facts')
 KB = os.path.expanduser(CFG.get('kb_dir', '~/kb'))
 PROFILE_GLOB = CFG.get('profile_glob', 'profile/[0-9][0-9]-*.md')
 INBOX = os.path.expanduser(CFG.get('inbox') or os.path.join(KB, 'inbox'))
-CLAUDE = os.path.expanduser(CFG.get('claude', 'claude'))
-WORKDIR = os.path.expanduser('~/.cache/aih-mining')  # neutral cwd; aih skips any transcript recorded here
+# The Claude Code CLI: the configured path, or wherever it is installed. A timer runs with a short PATH, so
+# the usual install locations are tried as well.
+CLAUDE = next((c for c in (shutil.which(os.path.expanduser(CFG.get('claude', 'claude'))), '/usr/bin/claude',
+                           '/usr/local/bin/claude', os.path.expanduser('~/.local/bin/claude'))
+               if c and os.access(c, os.X_OK)), 'claude')
+WORKDIR = os.path.expanduser('~/.cache/verbatim-mining')  # neutral cwd; Verbatim skips any transcript recorded here
 EXTRACT_MODEL = CFG.get('extract_model', 'sonnet')
 RECONCILE_MODEL = CFG.get('verify_model', 'opus')
 HOST = CFG.get('host')  # optional: the only hostname allowed to run the miner (where the knowledge base is written)
@@ -102,13 +106,13 @@ def add_to_set(name, keys):
 
 
 def pending_messages():
-    db = sqlite3.connect(f'file:{DB}?mode=ro', uri=True)
+    db = sqlite3.connect(read_only_uri(DB), uri=True)
     rows = db.execute("""
         SELECT p.conv_id, p.msg_id, c.title, c.source, p.created, p.text
         FROM parts p JOIN conversations c ON c.id = p.conv_id
         JOIN messages m ON m.conv_id = p.conv_id AND m.id = p.msg_id
         WHERE p.role = 'user' AND p.kind = 'text' AND m.on_main = 1
-          AND c.flags NOT LIKE '%subagent%' AND c.id NOT LIKE '%aih-mining%'
+          AND c.flags NOT LIKE '%subagent%' AND c.id NOT LIKE '%verbatim-mining%' AND c.id NOT LIKE '%aih-mining%'
         ORDER BY p.created""").fetchall()
     mined = load_set('mined.txt')
     out = []
@@ -256,7 +260,7 @@ def reconcile():
         for i in range(0, len(facts), SLICE):
             chunk = facts[i:i + SLICE]
             lines = '\n'.join(f"- {x.get('date')} (chat \"{x.get('chat', '')}\") [{x.get('kind')}]: {x['fact']}"
-                              + (f" — their words: \"{x['quote']}\"" if x.get('quote') else '') for x in chunk)
+                              + (f"; their words: \"{x['quote']}\"" if x.get('quote') else '') for x in chunk)
             text, (tin, tout) = claude(RECONCILE_PROMPT.format(user=USER, name=name, profile=profile, n=len(chunk), facts=lines),
                                        RECONCILE_MODEL)
             body = text.strip()
@@ -268,7 +272,7 @@ def reconcile():
             note = (f"# From the AI history → {name} ({today}, part {i // SLICE + 1})\n\n"
                     f"Mined by `mine.py` from the user's own words in old chats, then checked against this section by a\n"
                     f"second model: only facts the profile lacks are under Add. Conflicts are listed for awareness; the\n"
-                    f"profile was kept. Evidence for any line: `aih search \"<words>\"`.\n\n{body}\n")
+                    f"profile was kept. Evidence for any line: `verbatim search \"<words>\"`.\n\n{body}\n")
             path = os.path.join(INBOX, f'{today}-history-{sec}-{i // SLICE + 1}.md')
             with open(path, 'w') as f:
                 f.write(note)
@@ -289,16 +293,18 @@ def status():
 
 
 def main():
-    os.makedirs(OUT, exist_ok=True)
     cmd = sys.argv[1] if len(sys.argv) > 1 else 'status'
+    if cmd not in ('status', 'run'):
+        sys.exit(__doc__)
+    if not os.path.exists(DB):
+        sys.exit(f'mine.py: there is no archive here yet ({DB}). Run "verbatim collect" first.')
+    os.makedirs(OUT, exist_ok=True)
     if cmd == 'status':
         return status()
-    if cmd != 'run':
-        sys.exit(__doc__)
     if HOST and os.uname().nodename != HOST:
         sys.exit(f'mine.py is configured to run on {HOST} only (where the knowledge base is written).')
     if not sections():
-        sys.exit(f'No profile sections match {os.path.join(KB, PROFILE_GLOB)}; set mining.kb_dir in aih.config.json.')
+        sys.exit(f'No profile sections match {os.path.join(KB, PROFILE_GLOB)}; set mining.kb_dir in verbatim.config.json.')
     try:
         extract(int(sys.argv[2]) if len(sys.argv) > 2 else None)
         if not pending_messages():

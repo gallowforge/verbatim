@@ -12,6 +12,8 @@
   },
   "hub": "server",
   "inbox": "~/ai-inbox",
+  "big_session_mb": 20,
+  "big_session_hold_hours": 6,
   "mining": {
     "kb_dir": "~/kb",
     "profile_glob": "profile/[0-9][0-9]-*.md",
