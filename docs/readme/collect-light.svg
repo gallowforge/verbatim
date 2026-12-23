@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="358" viewBox="0 0 840 358">
+<g font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14.5">
+<text x="0" y="14" font-size="12.5" fill="#656d76">Where your chats are</text>
+<text x="350" y="14" font-size="12.5" fill="#656d76">One machine runs verbatim collect</text>
+<text x="640" y="14" font-size="12.5" fill="#656d76">What you use</text>
+<rect x="0.5" y="30.5" width="219" height="63" rx="8" fill="#f6f8fa" stroke="#d0d7de"/><text x="16" y="57" font-weight="600" fill="#1f2328">Laptop</text><text x="16" y="78" font-size="12.5" fill="#656d76" font-family="'JetBrainsMono Nerd Font', 'JetBrains Mono', monospace">~/.claude/projects</text>
+<rect x="0.5" y="110.5" width="219" height="63" rx="8" fill="#f6f8fa" stroke="#d0d7de"/><text x="16" y="137" font-weight="600" fill="#1f2328">Desktop</text><text x="16" y="158" font-size="12.5" fill="#656d76" font-family="'JetBrainsMono Nerd Font', 'JetBrains Mono', monospace">~/.claude/projects</text>
+<rect x="0.5" y="214.5" width="219" height="63" rx="8" fill="#f6f8fa" stroke="#d0d7de"/><text x="16" y="241" font-weight="600" fill="#1f2328">claude.ai export</text><text x="16" y="262" font-size="12.5" fill="#656d76" font-family="'JetBrainsMono Nerd Font', 'JetBrains Mono', monospace">data-…-batch-0000.zip</text>
+<rect x="0.5" y="294.5" width="219" height="63" rx="8" fill="#f6f8fa" stroke="#d0d7de"/><text x="16" y="321" font-weight="600" fill="#1f2328">ChatGPT export</text><text x="16" y="342" font-size="12.5" fill="#656d76">conversations.json in a .zip</text>
+<rect x="350.5" y="30.5" width="249" height="327" rx="8" fill="none" stroke="#d0d7de"/>
+<rect x="366.5" y="46.5" width="217" height="63" rx="8" fill="#f6f8fa" stroke="#d0d7de"/><text x="382" y="73" font-weight="600" fill="#1f2328">sources/</text><text x="382" y="94" font-size="12.5" fill="#656d76">raw copies, never edited</text>
+<rect x="366.5" y="150.5" width="217" height="63" rx="8" fill="#f6f8fa" stroke="#d0d7de"/><text x="382" y="177" font-weight="600" fill="#1f2328">verbatim.db</text><text x="382" y="198" font-size="12.5" fill="#656d76">SQLite with an FTS5 index</text>
+<rect x="366.5" y="230.5" width="217" height="63" rx="8" fill="#f6f8fa" stroke="#d0d7de"/><text x="382" y="257" font-weight="600" fill="#1f2328">chats/</text><text x="382" y="278" font-size="12.5" fill="#656d76">one Markdown file per chat</text>
+<text x="366" y="322" font-size="12.5" fill="#656d76">Runs on a timer. A source that</text>
+<text x="366" y="340" font-size="12.5" fill="#656d76">did not change is skipped.</text>
+<path d="M220 62 H250 M220 142 H250 V62 M250 68 H359" fill="none" stroke="#656d76" stroke-width="1.25"/>
+<path d="M358 63.5 L366 68 L358 72.5 Z" fill="#656d76"/>
+<text x="258" y="58" font-size="12.5" fill="#656d76">rsync over SSH</text>
+<path d="M220 246 H290 M220 326 H290 V92 H359" fill="none" stroke="#656d76" stroke-width="1.25"/>
+<path d="M358 87.5 L366 92 L358 96.5 Z" fill="#656d76"/>
+<text x="300" y="112" font-size="12.5" fill="#656d76">inbox/</text>
+<path d="M475.0 110 V143" fill="none" stroke="#656d76" stroke-width="1.25"/>
+<path d="M470.5 142 L475.0 150 L479.5 142 Z" fill="#656d76"/>
+<path d="M584 182 H633" fill="none" stroke="#656d76" stroke-width="1.25"/>
+<path d="M632 177.5 L640 182 L632 186.5 Z" fill="#656d76"/>
+<path d="M584 262 H633" fill="none" stroke="#656d76" stroke-width="1.25"/>
+<path d="M632 257.5 L640 262 L632 266.5 Z" fill="#656d76"/>
+<rect x="640.5" y="150.5" width="199" height="63" rx="8" fill="#f6f8fa" stroke="#d0d7de"/><text x="656" y="177" font-weight="600" fill="#1f2328">verbatim search</text><text x="656" y="198" font-size="12.5" fill="#656d76" font-family="'JetBrainsMono Nerd Font', 'JetBrains Mono', monospace">stats, check, show</text>
+<rect x="640.5" y="230.5" width="199" height="63" rx="8" fill="#f6f8fa" stroke="#d0d7de"/><text x="656" y="257" font-weight="600" fill="#1f2328">Your editor or grep</text><text x="656" y="278" font-size="12.5" fill="#656d76">plain files, synced anywhere</text>
+</g>
+</svg>

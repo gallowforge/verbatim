@@ -1,15 +1,22 @@
-# aih: the README's look
+# Verbatim: how the README looks
 
-**Family.** aih's README is drawn in Glass, the language of the gallowforge profile: real output as frosted-glass windows floating in a dark, softly lit space, with the one line that matters lifted out of its window toward you. aih, agent-guardrails and bwtidy share the renderer, the type and the composition grammar; each has its own accent light.
+Verbatim has no screen. It is a command, and what a reader needs to see is what the command prints. So the page shows real output and very little else.
 
-**The idea.** Every chat you have had, found in milliseconds. The hero is a real search, played as a loop: the command is typed, its output arrives line by line and the best match is lifted out of the terminal, with the archive's stats and a filed chat floating behind it. The loop starts on the finished output and holds it, so a paused image is the whole picture.
+## README images
 
-**Accent.** Violet, the colour aih's search hits take: light `#bcaaff` on dark windows, ink `#5b3fc4` on light pages, and a pool of `#5a43c8` light behind the glass. It is spent only on what aih found or proved: matching words, the lifted result, SAFE.
+- **One picture of a session: the hero.** A real terminal session on the demo archive, drawn as a flat terminal window: the characters and colours the terminal received, on an 88-column grid, in JetBrains Mono. No tilt, no glow, no shadow, no window buttons, nothing added on top. One hairline in GitHub's border colour (`#30363d` dark, `#d0d7de` light), corners rounded by 10 px, transparent outside. It ships as `hero-dark.webp` and `hero-light.webp`, lossless, drawn at twice the 840 px it is shown at, and switched with `<picture>` and `prefers-color-scheme`.
+- **One diagram.** `collect-dark.svg` and `collect-light.svg`: flat boxes and straight lines showing how sessions and exports reach the archive. It says what no session can show at a glance.
+- **Every other session is text.** A fenced `console` block with the real output, which a reader can select and a search engine can read. `tests/test_readme.py` runs each one again on the demo archive and fails when the page and the tool disagree. It also checks the text of the hero (`hero.txt`).
+- **`social.png`** (1280x640): the dark ground `#0d1117`, the name and the one-sentence promise in JetBrains Mono, and the same real capture, straight on.
 
-**Type.** Geist for headings and copy, Geist Mono for every line of output.
+## Colour
 
-**Themes.** Each image has a dark version (on GitHub's `#0d1117`) and a light one (on `#ffffff`), with phone crops; the edges dissolve into the page. Terminals stay dark in both themes; the chat document is a dark page in the dark version and a light page in the light one.
+Only the colours the tool itself prints: dates in cyan, matches in bold yellow, paths dimmed, titles bold. Dark `#0d1117` ground with `#e6edf3` text; light `#ffffff` ground with `#1f2328` text.
 
-**Truth.** Every window shows real output of aih on the synthetic "alex" setup (`scripts/readme-capture.sh`), copied word for word into the pages in `docs/readme/src/tex/`. Every number in the copy is read from that capture or from the smoke test.
+## Truth
 
-**Rebuild.** `scripts/readme-visuals.sh` (or `--render` to reuse the last capture). The renderer is `docs/readme/src/glass/`: `scene.js` (three.js compositor), `grammar.js` (light, glass, type and compositions), `layouts.js` (this README's scenes) and `glass.cjs` (textures, scenes and WebP; the hero loop is 96 frames, 8 seconds, encoded with ffmpeg). `ONLY=hero node docs/readme/src/glass/glass.cjs scenes` renders the hero alone.
+The chats are invented (`scripts/demo-data.py`: a user called Alex, three machines, example.com). The commands and their output are real. No number is written into a picture.
+
+## Rebuild
+
+`make images` runs `docs/readme/src/build.py`. It builds the demo archive in a temporary folder, runs the commands in a real terminal 88 columns wide, and writes every file in this folder except this one. It needs `rsync`, `rsvg-convert`, ImageMagick and the JetBrains Mono font.

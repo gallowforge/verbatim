@@ -1,0 +1,14 @@
+$ verbatim search "fts5 tokenizer" -n 3
+2025-10-30 chatgpt-alex · Accent-insensitive search in SQLite [assistant/text]
+   The simplest way is an FTS5 table whose tokenizer removes diacritics:  ```sql CREAT…
+   chats/chatgpt-alex/2025/2025-10-30 Accent-insensitive search in SQLite [fa8d008d].md
+2026-01-18 claude-web · Finding José when searching for jose [user/text]
+   …Which FTS5 tokenizer should I use?
+   chats/claude-web/2026/2026-01-18 Finding José when searching for jose [2577d174].md
+2026-02-11 claude-code-laptop · Notes CLI: full-text search [assistant/text]
+   …An FTS5 index over `notes(title, body)` with the `unicode61 remove_diacritics 2` t…
+   chats/claude-code-laptop/2026/2026-02-11 Notes CLI full-text search [990035b6].md
+$ verbatim search resume --claude
+2025-10-30 chatgpt-alex · Accent-insensitive search in SQLite [assistant/text]
+   …and when it reads your query, so 'resume' matches 'résumé'. You also get ranking w…
+   chats/chatgpt-alex/2025/2025-10-30 Accent-insensitive search in SQLite [fa8d008d].md
