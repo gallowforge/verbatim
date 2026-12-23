@@ -1222,7 +1222,9 @@ def stash_claude(path, name, log):
 def hub_only(a):
     if HUB and this_machine() != HUB and not getattr(a, 'force', False):
         sys.exit(f'This copy is read-only here: the archive is updated on "{HUB}" and synced to this machine.\n'
-                 f'Search works anywhere. To update now, run "{PROG} collect" on {HUB}, or pass --force.')
+                 f'Search works anywhere. To update now, run "{PROG} collect" on {HUB}, or pass --force.\n'
+                 f'(This machine is "{this_machine()}". If it is the one that should collect, name it as "hub", '
+                 f'or map its hostname under "hostnames", in {CONFIG_PATH}.)')
 
 
 def collect(a):

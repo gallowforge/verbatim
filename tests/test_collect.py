@@ -154,6 +154,8 @@ class HubRule(ArchiveCase):
             r = self.ar.run(*cmd)
             self.assertEqual(r.returncode, 1, cmd)
             self.assertIn('This copy is read-only here: the archive is updated on "server"', r.stderr)
+            self.assertIn('(This machine is "desk". If it is the one that should collect, name it as "hub"', r.stderr)
+            self.assertIn('verbatim.config.json', r.stderr)
         self.assertFalse(self.ar.db_path.exists())
 
     def test_force_overrides_it(self):
