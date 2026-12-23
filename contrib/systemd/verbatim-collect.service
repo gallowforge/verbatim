@@ -1,0 +1,9 @@
+# Runs `verbatim collect` once. Started every hour by verbatim-collect.timer.
+# %h is your home folder. Change the path if the repository is not in ~/verbatim.
+[Unit]
+Description=Verbatim: collect AI conversations and update the archive
+Documentation=https://github.com/gallowforge/verbatim
+
+[Service]
+Type=oneshot
+ExecStart=%h/verbatim/verbatim collect --quiet

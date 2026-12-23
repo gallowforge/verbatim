@@ -1,5 +1,6 @@
 [Unit]
-Description=aih: collect every hour
+Description=Verbatim: collect every hour
+Documentation=https://github.com/gallowforge/verbatim
 
 [Timer]
 OnCalendar=hourly

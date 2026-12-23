@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Runs `verbatim collect` every hour on macOS. Install:
+    cp contrib/launchd/dev.gallowforge.verbatim.collect.plist ~/Library/LaunchAgents/
+    launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/dev.gallowforge.verbatim.collect.plist
+  launchd does not expand ~ in a path, so the command goes through sh, which knows $HOME.
+  Change the path if the repository is not in ~/verbatim.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>dev.gallowforge.verbatim.collect</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/sh</string>
+    <string>-c</string>
+    <string>exec "$HOME/verbatim/verbatim" collect --quiet</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+  </dict>
+  <key>StartInterval</key>
+  <integer>3600</integer>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>ProcessType</key>
+  <string>Background</string>
+</dict>
+</plist>

@@ -1,0 +1,10 @@
+# Optional. Runs `mine.py run` once: the one step that sends text to a model (see the README).
+# %h is your home folder. Change the path if the repository is not in ~/verbatim.
+[Unit]
+Description=Verbatim: mine new messages into knowledge base notes
+Documentation=https://github.com/gallowforge/verbatim
+
+[Service]
+Type=oneshot
+ExecStart=%h/verbatim/mine.py run
+TimeoutStartSec=6h

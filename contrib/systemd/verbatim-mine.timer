@@ -1,0 +1,10 @@
+[Unit]
+Description=Verbatim: mine once a night
+Documentation=https://github.com/gallowforge/verbatim
+
+[Timer]
+OnCalendar=*-*-* 03:30
+Persistent=true
+
+[Install]
+WantedBy=timers.target
