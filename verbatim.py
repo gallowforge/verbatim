@@ -156,6 +156,13 @@ def fence(body, lang=''):
     return f"{'`' * ticks}{lang}\n{body.rstrip()}\n{'`' * ticks}"
 
 
+def link_to(path):
+    """A path as the target of a Markdown link: the characters that would end the link or change its meaning are escaped."""
+    for ch in '% #()':
+        path = path.replace(ch, f'%{ord(ch):02X}')
+    return path
+
+
 def as_text(v):
     """Flatten tool inputs / results of any shape into searchable text."""
     if v is None:
@@ -382,7 +389,7 @@ def cc_file(machine, mdir, path):
         return None
     flags = {'subagent': True} if sidechain else {}
     return {'id': f'{machine}:{sid}', 'source': f'claude-code-{machine}',
-            'title': title or (first_user or last_prompt or sid)[:90],
+            'title': title or ' '.join((first_user or last_prompt or sid).split())[:90],  # one line, however the prompt was laid out
             'created': msgs[0]['created'], 'updated': msgs[-1]['created'], 'model': model,
             'url': None, 'leaf': None, 'flags': flags,
             'extra': {'project_dir': project, 'cwd': cwd, 'machine': machine}, 'messages': msgs,
@@ -552,7 +559,7 @@ def render_msg(m, rel_root):
         # 'system' parts (memory injections) stay in the database only
     for f in m['files']:
         if f.get('path'):
-            link = os.path.relpath(os.path.join(ROOT, f['path']), rel_root).replace(' ', '%20')
+            link = link_to(os.path.relpath(os.path.join(ROOT, f['path']), rel_root))
             is_img = re.search(r'\.(png|jpe?g|gif|webp|heic|bmp|svg)$', f['path'], re.I)
             out.append(f"{'!' if is_img else ''}[{f['name']}]({link})")
         else:
@@ -931,7 +938,7 @@ def write_index(db):
             if b:
                 notes.append(f'{b} branch' + ('es' if b > 1 else ''))
             title = (t or '(untitled)').replace('|', '/').replace('[', '(').replace(']', ')')
-            out.append(f"| {(c or '')[:10]} | [{title}]({p.replace(' ', '%20')}) | {n} | {', '.join(notes)} |")
+            out.append(f"| {(c or '')[:10]} | [{title}]({link_to(p)}) | {n} | {', '.join(notes)} |")
         out.append('')
     write_if_changed(os.path.join(ROOT, 'INDEX.md'), '\n'.join(out) + '\n')
 
