@@ -72,8 +72,9 @@ def claude(prompt, model):
             u = d.get('usage') or {}
             return text, (u.get('input_tokens', 0) + u.get('cache_read_input_tokens', 0)
                           + u.get('cache_creation_input_tokens', 0), u.get('output_tokens', 0))
-        if re.search(r'limit|quota|rate|overloaded|usage', text, re.I):
-            if attempt < 2 and re.search(r'overloaded|529|rate', text, re.I):
+        # "rate" as a word, also in rate_limit_error, but not in "generate"; "limit", but not in "delimiter"
+        if re.search(r'(?<!de)limit|quota|overloaded|usage|(?<![a-z])rate(?![a-z])', text, re.I):
+            if attempt < 2 and re.search(r'overloaded|529|rate.?limit|(?<![a-z])rate(?![a-z])', text, re.I):
                 time.sleep(60 * (attempt + 1))
                 continue
             raise LimitReached(text[:200])

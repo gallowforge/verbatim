@@ -22,7 +22,7 @@ Request it on claude.ai in Settings, under Privacy. The download link arrives by
 | What you drop | How it is recognised |
 | --- | --- |
 | One zip, for example `data-2026-03-14-09-30-00-batch-0000.zip`, holding `conversations.json`, `users.json`, `projects.json` | By content: a `conversations.json` whose text holds `"chat_messages"`. The export's date is read from the file name, or from the file's age when the name has none. |
-| Several zips of one export, named `conversations-1.zip`, `projects-1.zip`, `memories-1.zip` and so on, with a `manifest-…-YYYY-MM-DD-HH-MM.json` | By name. Each zip is unpacked into a folder of its own, so two parts that both carry a `conversations.json` cannot overwrite each other. The manifest dates the export. |
+| Several zips of one export, named `conversations-1.zip`, `projects-1.zip`, `memories-1.zip` and so on, with a `manifest-…-YYYY-MM-DD-HH-MM.json` | By name. Each zip is unpacked into a folder of its own, so two parts that both carry a `conversations.json` cannot overwrite each other. The manifest dates the parts whose own names hold no date. |
 
 An unpacked export also works: put the folder at `sources/claude-web/official-export-<anything>/` and run `verbatim build`.
 

@@ -129,6 +129,11 @@ def clean(s):
         return s.encode('utf-16', 'surrogatepass').decode('utf-16', 'replace')
 
 
+def one_line(title):
+    """A title without line breaks. It heads a Markdown file, fills one cell of a table and one line of a search result."""
+    return re.sub(r'\s*[\n\r\v\f\x1c-\x1e\x85\u2028\u2029]\s*', ' ', title).strip()
+
+
 # ---------------------------------------------------------------- normalised model
 # conversation: dict(id, source, title, created, updated, model, url, flags{}, messages[])
 # message: dict(id, parent, role, created, parts[], files[], raw)
@@ -770,7 +775,7 @@ def drop_unit(db, key):
 def insert_conv(db, conv, unit, stats):
     """Store one conversation. Returns the ids on its main line, or None when nothing of it was new."""
     msgs = conv['messages']
-    conv['title'] = clean(conv['title'])
+    conv['title'] = one_line(clean(conv['title']))
     for m in msgs:
         for p in m['parts']:
             p['text'] = clean(p['text'])
@@ -1138,6 +1143,11 @@ def zip_kind(zf):
     return None
 
 
+def without_zip(name):
+    """The name of an export without its ending, which a browser can leave out."""
+    return name[:-4] if name.lower().endswith('.zip') else name
+
+
 def same_bytes(a, b):
     def digest(path):
         h = hashlib.sha256()
@@ -1173,8 +1183,8 @@ def route_one(path, log):
         acct = account_name(acct) or 'account'
         dest = os.path.join(SRC, 'chatgpt', acct)
         os.makedirs(dest, exist_ok=True)
-        stem, n = name[:-4], 1
-        copy = os.path.join(dest, name)
+        stem, n = without_zip(name), 1
+        copy = os.path.join(dest, f'{stem}.zip')
         while os.path.exists(copy) or os.path.exists(copy[:-4]):
             if os.path.isfile(copy) and same_bytes(copy, path):
                 log.append(f'inbox: {name} is already in the archive (ChatGPT account "{acct}")')
@@ -1199,16 +1209,13 @@ def route_one(path, log):
 
 
 def export_stamp(path, name):
-    """<date>-<time> of the export a file belongs to: from its manifest, from its own name, or from its age."""
-    stamp = None
-    for m in sorted(glob.glob(os.path.join(INBOX, 'manifest-*.json'))) + [path if name.startswith('manifest-') else '']:
-        g = re.search(r'-(\d{4}-\d{2}-\d{2})-(\d{2})-(\d{2})\.json$', m)
+    """<date>-<time> of the export a file belongs to: from its own name, from the manifest beside it, or from its age."""
+    # data-2026-01-05-10-30-00-batch-0000.zip and a manifest carry a date; conversations-1.zip does not
+    for n in [name] + sorted(glob.glob(os.path.join(INBOX, 'manifest-*.json')), reverse=True):
+        g = re.search(r'(\d{4}-\d{2}-\d{2})-(\d{2})-(\d{2})', os.path.basename(n))
         if g:
-            stamp = f'{g.group(1)}-{g.group(2)}{g.group(3)}'
-    if not stamp:
-        g = re.search(r'(\d{4}-\d{2}-\d{2})-(\d{2})-(\d{2})', name)  # data-2026-01-05-10-30-00-batch-0000.zip
-        stamp = f'{g.group(1)}-{g.group(2)}{g.group(3)}' if g else dt.datetime.fromtimestamp(os.path.getmtime(path)).strftime('%Y-%m-%d-%H%M')
-    return stamp
+            return f'{g.group(1)}-{g.group(2)}{g.group(3)}'
+    return dt.datetime.fromtimestamp(os.path.getmtime(path)).strftime('%Y-%m-%d-%H%M')
 
 
 def stash_claude(path, name, log):
@@ -1222,7 +1229,7 @@ def stash_claude(path, name, log):
         shutil.copy2(path, os.path.join(dest, 'zips', name))
         log.append(f'inbox: {name} → claude.ai export {stamp}')
         return True
-    part = name[:-4] if name.lower().endswith('.zip') else name
+    part = without_zip(name)
     final = os.path.join(dest, part)
     with scratch(dest) as tmp:
         new = os.path.join(tmp, 'export')
@@ -1273,6 +1280,11 @@ def collect(a):
 
 
 # ---------------------------------------------------------------- search / stats / check
+def starting_with(text):
+    """The pattern for LIKE ? ESCAPE '!' that finds what starts with this text: % and _ in it stand for themselves."""
+    return re.sub(r'([!%_])', r'!\1', text) + '%'
+
+
 def colours():
     """Colour for a terminal, plain text for a pipe or a file. NO_COLOR turns it off, CLICOLOR_FORCE=1 on."""
     if os.environ.get('NO_COLOR'):
@@ -1329,13 +1341,15 @@ def search(a):
     if a.talk:
         sql.append("AND p.kind IN ('text','attachment')")
     if a.source:
-        sql.append('AND c.source LIKE ?'); args.append(a.source + '%')
+        sql.append("AND c.source LIKE ? ESCAPE '!'"); args.append(starting_with(a.source))
     if a.since:
         sql.append('AND p.created >= ?'); args.append(a.since)
     sql.append('ORDER BY ' + ('p.created DESC' if a.newest else 'rank'))
     paint = lambda t: t.replace(on, c['hit']).replace(off, c['off'] + c['bold'])
     shown, listed = 0, set()
     try:
+        if a.raw:  # SQLite reads the query only when there is something to look in, so a mistake in it could pass for "no matches"
+            db.execute('SELECT 1 FROM parts_fts WHERE parts_fts MATCH ? LIMIT 1', (q,)).fetchone()
         for cid, src, title, created, role, kind, snip, hl_title, path in db.execute(' '.join(sql), args):
             if shown >= a.n:
                 break
@@ -1460,7 +1474,8 @@ def check(a):
 
 def show(a):
     db = read_db()
-    paths = [p for (p,) in db.execute('SELECT md_path FROM conversations WHERE id LIKE ? OR id LIKE ?', (a.id + '%', '%:' + a.id + '%'))]
+    paths = [p for (p,) in db.execute("SELECT md_path FROM conversations WHERE id LIKE ? ESCAPE '!' OR id LIKE ? ESCAPE '!'",
+                                            (starting_with(a.id), '%:' + starting_with(a.id)))]
     for p in paths:
         print(os.path.join(ROOT, p))
     if not paths:

@@ -244,6 +244,12 @@ class Miner(ArchiveCase):
         self.assertEqual((type(error), str(error), len(calls), waits), (m.LimitReached, limit['result'][:200], 1, []))
         for words in ('quota used up', 'too many: usage'):
             self.assertEqual(len(self.call({'is_error': True, 'result': words})[1]), 1, words)
+        for words in ('could not generate a reply', "Expecting ',' delimiter"):  # no limit in any of these
+            error, _, waits, _ = self.call(*[{'is_error': True, 'result': words}] * 3)
+            self.assertEqual((type(error), waits), (RuntimeError, [20, 20]), words)
+        for words in ('rate_limit_error', 'RateLimitError', 'Rate exceeded', 'API error 529: usage'):
+            error, _, waits, m = self.call(*[{'is_error': True, 'result': words}] * 3)
+            self.assertEqual((type(error), waits), (m.LimitReached, [60, 120]), words)
         error, _, _, _ = self.call('not json', 'not json', 'z' * 600)
         self.assertEqual(str(error), ('z' * 600 + ' and an error')[-500:][:300])
 

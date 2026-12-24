@@ -10,6 +10,15 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - `make mutation` now runs only in a sandbox: a read-only file system, a private `/tmp` and home folder, no network, and a copy of the clone as the one thing it can change. It needs Linux with bubblewrap. Without a sandbox, on macOS included, it refuses to start and says why. A test plants a step that deletes `/tmp`, the home folder and the clone, and checks that all of them survive.
 - `verbatim.py` no longer deletes a folder by its name. An export is unpacked in a new temporary folder beside its destination and moved into place when it is whole, and only that temporary folder is ever deleted.
 
+### Fixed
+
+- A `data-YYYY-MM-DD-…zip` from claude.ai is filed under the date in its own name. A manifest that lay beside it in the inbox, from another export, gave it that export's date.
+- `mine.py` took any error with "rate" or "limit" inside a word, such as "could not generate" or "Expecting ',' delimiter", for a usage limit and stopped the run. It now looks for the words themselves.
+- `show` and `search --source` read `%` and `_` as "any characters", so `show %` listed every chat. They now stand for themselves.
+- `search --raw` with a mistake in the query said "no matches" when the archive was empty or no chat was in reach of the filters. It now names the mistake and exits with status 1, whatever the archive holds.
+- A title with line breaks in it, from an export or given by hand in Claude Code, broke the chat's row in `INDEX.md`, its heading and its search result. It is stored as one line. A chat already in the archive gets it with `verbatim build --full`.
+- A ChatGPT export saved without the `.zip` ending was filed in a folder whose name had lost its last four letters. It is filed under its whole name, as a `.zip`.
+
 ## 2.0.1 - 2026-12-24
 
 ### Added

@@ -470,6 +470,24 @@ class Refusals(ArchiveCase):
         self.assertEqual((r.returncode, r.stdout, r.stderr), (1, '', "verbatim: no chat has an id starting with 'zz'\n"))
         self.assertEqual(self.ar.ok('show', uid('a')), f'{self.ar.root}/chats/claude-web/2026/2026-01-10 A [{uid("a")[:8]}].md\n')
 
+    def test_a_percent_sign_and_an_underscore_stand_for_themselves(self):
+        """In show and in search --source, where SQLite would take them for any characters."""
+        for machine in ('my_mac', 'my-mac'):
+            session(machine, words='A needle.').into(self.ar, machine=machine)
+        web_export(self.ar, [web_chat('a', 'A', QA)])
+        gpt_export(self.ar, [gpt_chat(k, k, QA_GPT, conversation_id=i) for k, i in (('one', 'x_1%\\'), ('two', 'xy1zz'))])
+        self.ar.build()
+        for typed in ('%', '_', uid('a')[:3] + '_', 'x_1%%', '\\'):
+            r = self.ar.run('show', typed)
+            self.assertEqual((r.returncode, r.stdout), (1, ''), typed)
+        for typed in ('x_', 'X_1%', 'x_1%\\'):
+            self.assertIn(' one [', self.ar.ok('show', typed), typed)
+            self.assertEqual(self.ar.ok('show', typed).count('\n'), 1, typed)
+        found = self.ar.ok('search', 'needle', '--source', 'claude-code-my_')
+        self.assertIn('claude-code-my_mac', found)
+        self.assertNotIn('claude-code-my-mac', found)
+        self.assertEqual(self.ar.run('search', 'needle', '--source', '%').stdout, '')
+
     def test_a_database_of_the_first_layout_is_started_over(self):
         self.ar.change('CREATE TABLE conversations(id TEXT);')
         web_export(self.ar, [web_chat('a', 'A', QA)])
@@ -605,6 +623,17 @@ class Searching(ArchiveCase):
         self.assertEqual(r.returncode, 1)
         self.assertRegex(r.stderr, r"^verbatim: invalid FTS5 query 'caddy AND': .+\n     examples: 'caddy AND tls', 'NEAR\(sqlite tokenizer, 5\)', "
                                    r"'docker\*', '\"exact phrase\"'\n$")
+
+    def test_a_mistake_in_raw_syntax_is_told_whatever_the_archive_holds(self):
+        self.ar.build()
+        for step in (lambda: None, lambda: web_export(self.ar, [web_chat('a', 'A', QA)]) and self.ar.build()):
+            step()
+            for args in ([], ['--me'], ['--source', 'nowhere']):
+                r = self.ar.run('search', '--raw', 'caddy AND', *args)
+                self.assertEqual((r.returncode, r.stdout), (1, ''), args)
+                self.assertTrue(r.stderr.startswith("verbatim: invalid FTS5 query 'caddy AND': "), r.stderr)
+                r = self.ar.run('search', '--raw', 'caddy AND tls', *args)
+                self.assertEqual((r.returncode, r.stderr), (0, 'no matches\n'), args)
 
     def test_when_colour_is_used(self):
         v = self.ar.module()
@@ -818,6 +847,7 @@ class InboxDecisions(ArchiveCase):
         (self.ar.inbox / 'manifest-b-2026-05-02-08-16.json').write_text('{}')
         (self.ar.inbox / 'manifest-undated.json').write_text('{}')
         self.assertEqual(v.export_stamp(str(old), 'conversations-1.zip'), '2026-05-02-0816')
+        self.assertEqual(v.export_stamp(str(old), 'data-2026-03-05-14-30-59-batch-0000.zip'), '2026-03-05-1430')  # its own date, not the manifest's
 
     def test_what_is_left_alone_and_why(self):
         self.ar.inbox.mkdir()
@@ -912,6 +942,15 @@ class InboxDecisions(ArchiveCase):
             self.assertIn(f'inbox: e{n}.zip → ChatGPT account "{account}"\n', self.ar.ok('collect'))
             self.assertTrue((self.ar.sources / 'chatgpt' / account / f'e{n}' / 'conversations.json').is_file())
             self.assertTrue((self.ar.sources / 'chatgpt' / account / f'e{n}.zip').is_file())
+
+    def test_a_chatgpt_export_without_the_zip_ending(self):
+        """A browser can save it so. It is filed like any other, and a second one beside it."""
+        for name, key in (('chatgpt-export', 'one'), ('chatgpt-export', 'two'), ('LOUD.ZIP', 'three')):
+            gpt_zip(self.ar.inbox / name, [gpt_chat(key, key, QA_GPT)])
+            self.assertIn(f'inbox: {name} → ChatGPT account "alex"\n', self.ar.ok('collect'))
+        self.assertEqual(sorted(p.name for p in (self.ar.sources / 'chatgpt' / 'alex').iterdir()),
+                         ['LOUD', 'LOUD.zip', 'chatgpt-export', 'chatgpt-export-2', 'chatgpt-export-2.zip', 'chatgpt-export.zip'])
+        self.assertEqual(self.ar.one('SELECT count(*) FROM conversations'), 3)
 
     def test_a_third_export_under_the_same_name(self):
         for n in range(3):

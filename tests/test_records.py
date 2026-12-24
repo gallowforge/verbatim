@@ -456,6 +456,22 @@ class StoredRows(ArchiveCase):
                          {'project_dir': '-home-alex-src-notes', 'cwd': '/home/alex/src/notes', 'machine': 'desk',
                           'continues_from': first.conv_id(), 'repeated_messages_skipped': 3})
 
+    def test_a_title_of_several_lines_becomes_one(self):
+        """Whether claude.ai, ChatGPT or the user gave it. A title that is one line already is kept as it is."""
+        broken = 'Plan\r\n  for\u2028the \n\n trip\n'
+        web_export(self.ar, [web_chat('w', broken, [('human', 'q')]), web_chat('k', 'Two  spaces', [('human', 'q')]), web_chat('n', '\n', [('human', 'q')])])
+        gpt_export(self.ar, [gpt_chat('g', broken, [('user', 'q')])])
+        s = Transcript('s', DAY)
+        s.user('q')
+        s.lines.append({'type': 'custom-title', 'customTitle': broken})
+        s.into(self.ar)
+        self.ar.build()
+        self.assertEqual(sorted(t for (t,) in self.ar.sql('SELECT title FROM conversations')), [''] + ['Plan for the trip'] * 3 + ['Two  spaces'])
+        for i in (uid('w'), uid('g'), s.conv_id()):
+            self.assertIn('\n# Plan for the trip\n', self.ar.markdown(i))
+        self.assertEqual((self.ar.root / 'INDEX.md').read_text().count(' | [Plan for the trip]('), 3)
+        self.assertTrue(self.ar.index_is_sound())
+
     def test_a_title_cut_in_the_middle_of_an_emoji(self):
         path = web_export(self.ar, [web_chat('t', 'Half CUT', [('human', 'q')])])
         path.write_text(path.read_text().replace('CUT', '\\ud83d'))
