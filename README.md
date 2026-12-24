@@ -390,4 +390,4 @@ It compiles every Python file and runs the 312 tests below with every warning tu
 
 Report a vulnerability as described in [SECURITY.md](SECURITY.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md). The licence is [MIT](LICENSE).
 
-Made by [Ali Husain](https://gallowforge.github.io).
+Made by [Ali Husain](https://gallowforge.dev).
