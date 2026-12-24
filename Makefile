@@ -36,6 +36,7 @@ images:  ## redraw the README pictures from a real session on the demo data
 MUTATION_SANDBOX = scripts/mutation-sandbox.sh --read .mutation/venv \
 	--read "$$(.mutation/venv/bin/python -c 'import sys; print(sys.base_prefix)')"
 mutation:  ## change the code one small step at a time and see whether the tests notice (docs/mutation-testing.md)
+	@scripts/mutation-sandbox.sh true  # refuses here, before anything is installed
 	@test -x .mutation/venv/bin/mutmut || { "$$($(PYTHON) -c 'import os, sys; print(os.path.realpath(sys.executable))')" -m venv .mutation/venv \
 	  && .mutation/venv/bin/python -m pip install --quiet "$(MUTMUT)"; }
 	@$(MUTATION_SANDBOX) bash -c 'ulimit -v 4194304; mkdir -p .mutation/home; \
