@@ -185,8 +185,10 @@ class Demo(unittest.TestCase):
             self.skipTest('this machine is named like a demo machine')
         with contextlib.closing(sqlite3.connect(self.root / 'verbatim.db')) as db:
             dump = '\n'.join(db.iterdump())
-        self.assertNotIn(node, dump)
-        self.assertNotIn(node, (self.root / 'INDEX.md').read_text(encoding='utf-8'))
+        # As a word of its own: a machine called "mac" is not named by "machine".
+        name = re.compile(r'(?<![\w-])' + re.escape(node) + r'(?![\w-])')
+        self.assertNotRegex(dump, name)
+        self.assertNotRegex((self.root / 'INDEX.md').read_text(encoding='utf-8'), name)
 
 
 if __name__ == '__main__':

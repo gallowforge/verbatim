@@ -2,7 +2,7 @@
 
 All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## 2.0.1 - 2026-12-24
 
 ### Added
 
@@ -16,6 +16,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - Links in `INDEX.md` and in the Markdown copies led nowhere when the path had a `#`, a `%` or a parenthesis in it, as a chat titled `Issue #12` has.
 - `mine.py` took a reply from the model with no list in it for "nothing found" and marked its messages as mined, so they were never read again. It now asks again on the next run.
 - `mine.py status` counted a fact that was extracted twice as waiting for ever after it had been reconciled.
+- One test failed on a machine whose name is part of an ordinary word, such as `mac` in `machine`. It now looks for the name as a word of its own.
 
 ## 2.0.0 - 2026-12-24
 

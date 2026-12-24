@@ -16,8 +16,8 @@ def fill(ar):
 
 class BothNames(ArchiveCase):
     def test_both_commands_run_the_same_program(self):
-        self.assertEqual(self.ar.ok('--version'), 'Verbatim 2.0.0\n')
-        self.assertEqual(self.ar.ok('--version', cmd='aih'), 'Verbatim 2.0.0\n')
+        self.assertEqual(self.ar.ok('--version'), 'Verbatim 2.0.1\n')
+        self.assertEqual(self.ar.ok('--version', cmd='aih'), 'Verbatim 2.0.1\n')
 
     def test_each_command_names_itself_in_its_help_and_errors(self):
         self.assertIn('usage: verbatim ', self.ar.ok('--help'))
