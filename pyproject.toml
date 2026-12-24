@@ -1,0 +1,17 @@
+# Verbatim is one file with nothing to install. This file only holds the settings of `make mutation`
+# (docs/mutation-testing.md).
+
+[tool.mutmut]
+source_paths = ["verbatim.py", "mine.py"]
+also_copy = ["verbatim", "aih", "contrib", "docs", "scripts", "tests", "README.md", "CHANGELOG.md", "verbatim.config.example.json"]
+# Left out: the tests of the README and of the shipped units, which hold files to each other and not the code,
+# and the one that asks whether the launchers are symbolic links, which mutmut's copy of the folder does not keep.
+pytest_add_cli_args_test_selection = [
+  "tests",
+  "--ignore=tests/test_readme.py",
+  "--ignore=tests/test_contrib.py",
+  "--deselect=tests/test_rename.py::BothNames::test_the_launchers_in_the_repository_point_at_the_one_script",
+]
+# A mutant may run five times as long as its tests take unmutated, plus 25 seconds; then it counts as caught.
+timeout_multiplier = 5.0
+timeout_constant = 5.0

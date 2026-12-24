@@ -23,3 +23,8 @@ __pycache__/
 
 # README image build output
 docs/readme/.build/
+
+# Mutation testing (make mutation)
+.mutation/
+mutants/
+.pytest_cache/
