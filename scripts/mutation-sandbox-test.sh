@@ -27,14 +27,17 @@ bwrap "${outer[@]}" bash -c '
   markers=(/tmp/marker /home/someone/marker /home/someone/work/marker "$clone/not-committed")
   mkdir -p "$clone/scripts" && cd "$clone"
   cp /tmp/mutation-sandbox.sh scripts/
-  git init -q . && echo .mutation/ > .gitignore && echo code > code
+  git init -q . && printf ".mutation/\ntool/\n" > .gitignore && echo code > code
   touch "${markers[@]}"
   export planted="rm -rf /tmp /home/someone/work/clone /home/someone/work /home/someone 2>/dev/null"
 
   fail() { echo "FAIL: $*"; exit 1; }
   in_box() { scripts/mutation-sandbox.sh "$@"; }
 
-  [ "$(in_box cat code)" = code ] || fail "the command does not see the code"
+  mkdir tool && echo tool > tool/tool && echo old > old
+  [ "$(in_box --read tool cat code old tool/tool | tr "\n" " ")" = "code old tool " ] || fail "the command does not see the code"
+  rm old
+  [ "$(in_box --read tool sh -c "ls old 2>/dev/null; rm -rf tool 2>/dev/null; cat code tool/tool" | tr "\n" " ")" = "code tool " ] || fail "a second run is not like the first"
   in_box sh -c "$planted; true"
   in_box sh -c "$planted; touch /tmp/new /home/someone/new /home/someone/work/new $clone/new; true" 2>/dev/null
   for marker in "${markers[@]}"; do [ -e "$marker" ] || fail "$marker was deleted"; done
