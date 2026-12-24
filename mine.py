@@ -95,14 +95,29 @@ def key_of(conv, msg, text):
     return hashlib.sha1(f'{conv}|{msg}|{text[:300]}'.encode()).hexdigest()[:16]
 
 
+def read(path):
+    with open(path) as f:
+        return f.read()
+
+
 def load_set(name):
     p = os.path.join(OUT, name)
-    return set(open(p).read().split()) if os.path.exists(p) else set()
+    return set(read(p).split()) if os.path.exists(p) else set()
 
 
 def add_to_set(name, keys):
     with open(os.path.join(OUT, name), 'a') as f:
         f.write(''.join(k + '\n' for k in keys))
+
+
+def candidate_facts():
+    """Every fact extracted so far, in the order of the files. A line that was cut short is skipped."""
+    for p in sorted(glob.glob(os.path.join(FACTS, '*.jsonl'))):
+        for line in read(p).split('\n'):  # not splitlines(): a fact may hold a character it takes for the end of a line
+            try:
+                yield json.loads(line)
+            except ValueError:
+                continue
 
 
 def pending_messages():
@@ -114,6 +129,7 @@ def pending_messages():
         WHERE p.role = 'user' AND p.kind = 'text' AND m.on_main = 1
           AND c.flags NOT LIKE '%subagent%' AND c.id NOT LIKE '%verbatim-mining%' AND c.id NOT LIKE '%aih-mining%'
         ORDER BY p.created""").fetchall()
+    db.close()
     mined = load_set('mined.txt')
     out = []
     for conv, msg, title, source, created, text in rows:
@@ -184,8 +200,8 @@ def extract(limit_batches=None):
         text, (tin, tout) = claude(prompt, EXTRACT_MODEL)
         m = re.search(r'\[.*\]', text, re.S)
         try:
-            facts = json.loads(m.group(0)) if m else []
-        except ValueError:
+            facts = json.loads(m.group(0) if m else '')
+        except ValueError:  # also a reply with no list in it at all: "nothing found" is the reply []
             log(f'extract {month}: reply was not valid JSON, will retry next run'); continue
         n = len(glob.glob(os.path.join(FACTS, f'{month}-*.jsonl'))) + 1
         path = os.path.join(FACTS, f'{month}-{n:02d}.jsonl')
@@ -238,14 +254,9 @@ Reply in this exact Markdown, nothing before or after:
 def reconcile():
     done_ids = load_set('reconciled.txt')
     pend = collections.defaultdict(list)
-    for p in sorted(glob.glob(os.path.join(FACTS, '*.jsonl'))):
-        for line in open(p):
-            try:
-                x = json.loads(line)
-            except ValueError:
-                continue
-            if x.get('id') not in done_ids:
-                pend[x['section']].append(x)
+    for x in candidate_facts():
+        if x.get('id') not in done_ids:
+            pend[x['section']].append(x)
     secs = sections()
     if not pend:
         log('reconcile: nothing waiting')
@@ -256,7 +267,7 @@ def reconcile():
     for sec in sorted(pend):
         facts = sorted(pend[sec], key=lambda x: x.get('date') or '')
         name = secs.get(sec, secs.get(fallback_section(secs)))
-        profile = open(os.path.join(KB, name)).read()
+        profile = read(os.path.join(KB, name))
         for i in range(0, len(facts), SLICE):
             chunk = facts[i:i + SLICE]
             lines = '\n'.join(f"- {x.get('date')} (chat \"{x.get('chat', '')}\") [{x.get('kind')}]: {x['fact']}"
@@ -284,11 +295,11 @@ def reconcile():
 
 def status():
     msgs = pending_messages()
-    facts = sum(1 for p in glob.glob(os.path.join(FACTS, '*.jsonl')) for _ in open(p))
-    rec = len(load_set('reconciled.txt'))
+    facts = {x.get('id') for x in candidate_facts()}  # by id: one fact can be extracted twice, and is reconciled once
+    rec = load_set('reconciled.txt') & facts
     print(f'mined messages: {len(load_set("mined.txt"))}; waiting: {len(msgs)}'
           + (f' ({msgs[0]["date"]} → {msgs[-1]["date"]})' if msgs else ''))
-    print(f'candidate facts: {facts}; reconciled: {rec}; waiting: {facts - rec}')
+    print(f'candidate facts: {len(facts)}; reconciled: {len(rec)}; waiting: {len(facts - rec)}')
     print(f'notes in the inbox from history: {len(glob.glob(os.path.join(INBOX, "*-history-*.md")))}')
 
 
