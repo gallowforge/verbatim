@@ -3,8 +3,8 @@ exits 1, everything else is still imported, and what the archive already held fr
 import json
 import zipfile
 
-from support import (ArchiveCase, Transcript, age, gpt_chat, gpt_export, gpt_zip, uid, web_chat, web_export, web_zip,
-                     write_json)
+from support import (REPO, ArchiveCase, Transcript, age, gpt_chat, gpt_export, gpt_zip, make_zip, uid, web_chat, web_export,
+                     web_zip, write_json)
 
 
 def cut_in_half(path):
@@ -105,7 +105,33 @@ class TruncatedInInbox(ArchiveCase):
         self.assertIn('It stays in the inbox; replace it with a fresh download.', r.stdout)
         self.assertTrue(z.exists())
         self.assertEqual(list((self.ar.sources / 'claude-web').rglob('conversations.json')), [])
-        self.assertEqual(list((self.ar.sources / 'claude-web').rglob('*.partial')), [])
+        self.assertEqual(list((self.ar.sources / 'claude-web').rglob('*.partial')) + list(self.ar.sources.rglob('.unpacking*')), [])
+
+    def test_a_refused_export_takes_nothing_with_it(self):
+        beside = self.ar.sources / 'chatgpt' / 'account'
+        kept = ['chat/mine.txt', 'chat.partial/mine.txt', 'chatgpt-2/mine.txt']
+        for name in kept:
+            (beside / name).parent.mkdir(parents=True, exist_ok=True)
+            (beside / name).write_text('kept')
+        make_zip(self.ar.inbox / 'chatgpt.zip', {'conversations.json': '[{"mapping": '})
+        web_zip(self.ar.inbox / 'data-2026-03-01-10-30-00-batch-0000.zip', [], extra={'conversations.json': '[{"chat_messages": '})
+        self.assertEqual(self.ar.run('collect').returncode, 1)
+        self.assertEqual(sorted(str(p.relative_to(beside)) for p in beside.rglob('*') if p.is_file()), sorted(kept))
+        self.assertEqual(list(self.ar.sources.rglob('.unpacking*')), [])
+
+    def test_the_same_part_again_replaces_the_first_and_what_a_killed_run_left(self):
+        name = 'data-2026-03-01-10-30-00-batch-0000'
+        stash = self.ar.sources / 'claude-web' / 'official-export-2026-03-01-1030'
+        for title in ('First', 'Second'):
+            (stash / f'{name}.partial').mkdir(parents=True)
+            web_zip(self.ar.inbox / f'{name}.zip', [web_chat(title, title, [('human', 'q'), ('assistant', 'a')])])
+            self.ar.ok('collect')
+            self.assertEqual([c['name'] for c in json.loads((stash / name / 'conversations.json').read_text(encoding='utf-8'))], [title])
+            self.assertEqual(sorted(p.name for p in stash.iterdir()), [name, 'zips'])
+
+    def test_no_folder_is_deleted_by_its_name(self):
+        for tool in ('verbatim.py', 'mine.py'):
+            self.assertNotRegex((REPO / tool).read_text(encoding='utf-8'), 'rmtree|rmdir|removedirs')
 
     def test_a_chatgpt_zip_with_a_damaged_member_is_refused_whole(self):
         z = gpt_zip(self.ar.inbox / 'chatgpt.zip', [gpt_chat('c', 'C', [('user', 'q' * 4000), ('assistant', 'a')])])

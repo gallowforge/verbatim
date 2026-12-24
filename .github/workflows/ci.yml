@@ -25,6 +25,10 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Make sure rsync is there
         run: command -v rsync || (sudo apt-get update && sudo apt-get install -y rsync)
+      - name: Install bubblewrap, for the test of the sandbox that mutation runs need
+        run: |
+          command -v bwrap || (sudo apt-get update && sudo apt-get install -y bubblewrap)
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Everything `make verify` runs
         run: make verify
 

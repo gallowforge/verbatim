@@ -22,7 +22,7 @@ Layout (beside this file, or in the folder VERBATIM_HOME names):
 Verbatim was called aih before version 2. The `aih` command, aih.config.json, archive.db and the
 AIH_* environment variables are still read, so an archive made by aih carries on unchanged.
 """
-import argparse, atexit, base64, collections, datetime as dt, glob, hashlib, json, mimetypes, os, platform, re, shutil, sqlite3, sys, time, zipfile
+import argparse, atexit, base64, collections, datetime as dt, glob, hashlib, json, mimetypes, os, platform, re, shutil, sqlite3, sys, tempfile, time, zipfile
 
 __version__ = '2.0.1'
 
@@ -415,22 +415,30 @@ def save_b64(media, block):
 
 
 # ---------------------------------------------------------------- importer: ChatGPT
+def scratch(folder):
+    """A new folder in `folder` to unpack an export in, for a `with`: it is gone at the end of it. This is the only
+    way this program deletes a folder, so it can only ever be one it has just made. Importers pass over the dot."""
+    return tempfile.TemporaryDirectory(prefix='.unpacking-', dir=folder)
+
+
+def set_aside(path, tmp):
+    """Move a folder that is being replaced into the scratch folder, to go with it."""
+    if os.path.isdir(path):
+        os.replace(path, os.path.join(tmp, 'old ' + os.path.basename(path)))
+
+
 def unpack_zip(z):
     """Unpack an export zip into a folder beside it, all or nothing: a download that was cut short raises
     here and leaves no half-filled folder that a later run would take for a whole export."""
     out = z[:-4]
     if os.path.isdir(out):
         return out
-    tmp = out + '.partial'
-    if os.path.isdir(tmp):
-        shutil.rmtree(tmp)
-    try:
+    with scratch(os.path.dirname(z)) as tmp:
+        new = os.path.join(tmp, 'export')
         with zipfile.ZipFile(z) as zf:
-            zf.extractall(tmp)
-    except Exception:
-        shutil.rmtree(tmp, ignore_errors=True)
-        raise
-    os.replace(tmp, out)
+            zf.extractall(new)
+        set_aside(out + '.partial', tmp)  # versions before 2.0.2 left one when they were killed
+        os.replace(new, out)
     return out
 
 
@@ -1173,14 +1181,14 @@ def route_one(path, log):
                 return 'chatgpt'
             n += 1  # another export under a name already used: keep both
             copy = os.path.join(dest, f'{stem}-{n}.zip')
-        shutil.copy2(path, copy)
-        try:  # all of it or none of it: a damaged export stays in the inbox and out of sources/
-            for cj in gpt_files(unpack_zip(copy)):
+        with scratch(dest) as tmp:  # all of it or none of it: a damaged export stays in the inbox and out of sources/
+            new = os.path.join(tmp, 'export.zip')
+            shutil.copy2(path, new)
+            unpacked = unpack_zip(new)
+            for cj in gpt_files(unpacked):
                 read_chats(cj, 'mapping', 'ChatGPT', os.path.basename(cj))
-        except Exception:
-            os.remove(copy)
-            shutil.rmtree(copy[:-4], ignore_errors=True)
-            raise
+            os.replace(new, copy)
+            os.replace(unpacked, copy[:-4])
         log.append(f'inbox: {name} → ChatGPT account "{acct}"')
         return 'chatgpt'
     if kind == 'claude' or re.match(rf"({'|'.join(CLAUDE_PARTS)})-\d+\.zip$", name):
@@ -1215,12 +1223,12 @@ def stash_claude(path, name, log):
         log.append(f'inbox: {name} → claude.ai export {stamp}')
         return True
     part = name[:-4] if name.lower().endswith('.zip') else name
-    tmp = os.path.join(dest, part + '.partial')
-    shutil.rmtree(tmp, ignore_errors=True)
-    try:
+    final = os.path.join(dest, part)
+    with scratch(dest) as tmp:
+        new = os.path.join(tmp, 'export')
         with zipfile.ZipFile(path) as zf:
-            zf.extractall(tmp)
-        found = glob.glob(os.path.join(tmp, '**', 'conversations.json'), recursive=True)
+            zf.extractall(new)
+        found = glob.glob(os.path.join(new, '**', 'conversations.json'), recursive=True)
         for c in found:
             data = read_chats(c, 'uuid', 'claude.ai', 'conversations.json')  # cut short: nothing is filed, the zip stays in the inbox
             # Strip deleted chats before they ever land in the archive (same rule as the importer).
@@ -1230,12 +1238,9 @@ def stash_claude(path, name, log):
                     fh.write(''.join(u + '\n' for u in dead))
                 with open(c, 'w', encoding='utf-8') as fh:
                     json.dump([x for x in data if not is_shell(x)], fh, ensure_ascii=False)
-    except Exception:
-        shutil.rmtree(tmp, ignore_errors=True)
-        raise
-    final = os.path.join(dest, part)
-    shutil.rmtree(final, ignore_errors=True)  # the same part dropped again replaces the first copy
-    os.replace(tmp, final)
+        set_aside(final + '.partial', tmp)
+        set_aside(final, tmp)  # the same part dropped again replaces the first copy
+        os.replace(new, final)
     if not found:
         shutil.copy2(path, os.path.join(dest, 'zips', name))  # a zip with conversations would still hold the deleted shells
     log.append(f'inbox: {name} → claude.ai export {stamp}')

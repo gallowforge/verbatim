@@ -161,3 +161,12 @@ class Launchers(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class MutationSandbox(unittest.TestCase):
+    def test_a_changed_step_that_deletes_everything_reaches_nothing(self):
+        done = subprocess.run([str(REPO / 'scripts' / 'mutation-sandbox-test.sh')], capture_output=True, text=True, encoding='utf-8')
+        if done.returncode == 77:
+            self.skipTest(done.stdout.strip())
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual(done.stdout.count('ok: '), 4, done.stdout)

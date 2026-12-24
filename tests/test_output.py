@@ -389,6 +389,7 @@ class Units(ArchiveCase):
         (self.ar.tmp / 'e.partial' / 'old.txt').write_text('left behind')
         self.assertEqual(v.unpack_zip(str(z)), str(self.ar.tmp / 'e'))
         self.assertEqual([p.name for p in (self.ar.tmp / 'e').iterdir()], ['new.txt'])
+        self.assertEqual(sorted(p.name for p in self.ar.tmp.iterdir() if p.name.startswith(('e', '.unpacking'))), ['e', 'e.zip'])
         (self.ar.tmp / 'e' / 'new.txt').write_text('kept')
         v.unpack_zip(str(z))  # already unpacked: left as it is
         self.assertEqual((self.ar.tmp / 'e' / 'new.txt').read_text(), 'kept')
@@ -851,7 +852,7 @@ class InboxDecisions(ArchiveCase):
                                    r'It stays in the inbox; replace it with a fresh download\.$')
         self.assertRegex(lines[4], r'^inbox: d\.zip → claude\.ai export ')
         self.assertEqual(sorted(p.name for p in self.ar.inbox.iterdir()), ['.imported', 'a.zip', 'b.zip', 'c.zip'])
-        self.assertEqual(list(self.ar.sources.rglob('*.partial')), [])
+        self.assertEqual(list(self.ar.sources.rglob('*.partial')) + list(self.ar.sources.rglob('.unpacking*')), [])
 
     def test_a_file_still_arriving_does_not_hold_up_the_next_one(self):
         web_zip(self.ar.inbox / 'b.zip', [web_chat('b', 'B', QA)])

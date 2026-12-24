@@ -6,13 +6,14 @@ This page says what is mutated, how to run it, what the score is, and why each m
 
 ## What is run
 
-**A mutation run can delete files.** `verbatim.py` deletes files as part of its work, and this runs it with one step changed at a time. One such change turns "the copy without its `.zip` ending" into "the first four letters of the path", which is `/tmp`, and deletes that folder. It happened, on Linux, to everything in `/tmp` that belonged to the user who ran it. So `make mutation` refuses to start except on GitHub, where the machine is thrown away afterwards:
+**A mutation run can delete files.** `verbatim.py` deletes files as part of its work, and this runs it with one step changed at a time. One such change turns "the copy without its `.zip` ending" into "the first four letters of the path", which is `/tmp`, and deletes that folder. It happened, on Linux, to everything in `/tmp` that belonged to the user who ran it. So the run happens in a sandbox, and where there is none it refuses to start:
 
 ```bash
-gh workflow run mutation.yml    # in your fork
+make mutation                   # Linux with bubblewrap installed
+gh workflow run mutation.yml    # anywhere else: in your fork, on a machine that is thrown away afterwards
 ```
 
-The tool is [mutmut](https://mutmut.readthedocs.io/) 3.10.0. The first run installs it into `.mutation/` in the clone; nothing else in this repository installs anything. Its settings are in [`pyproject.toml`](../pyproject.toml), which holds nothing but them. `make mutation` runs it and then [`tests/mutation_report.py`](../tests/mutation_report.py), which prints the table below and writes `mutants/report.txt` with the change behind every mutant that was not caught. A full run takes about an hour on four cores.
+The tool is [mutmut](https://mutmut.readthedocs.io/) 3.10.0. The first run installs it into `.mutation/` in the clone; nothing else in this repository installs anything. Its settings are in [`pyproject.toml`](../pyproject.toml), which holds nothing but them. `make mutation` runs it and then [`tests/mutation_report.py`](../tests/mutation_report.py), which prints the table below and writes `mutants/report.txt`, which the sandbox leaves in `.mutation/tree/`, with the change behind every mutant that was not caught. A full run takes about an hour on four cores. `make mutation MUTFLAGS=--max-children=2` limits it to two at a time, and `make mutation MUTANTS='verbatim.x_slug__*'` runs the mutants of one function.
 
 **What is mutated.** Every function in [`verbatim.py`](../verbatim.py) and [`mine.py`](../mine.py), which is all the code that touches an archive. mutmut changes the bodies of functions only. What stands outside them (the schema, the table of file signatures, the pattern for system noise, the two prompts of `mine.py`) is not mutated.
 
@@ -26,7 +27,17 @@ The tool is [mutmut](https://mutmut.readthedocs.io/) 3.10.0. The first run insta
 
 `make test` starts a new Python for every command, as a user does. Here the same tests run each command inside the test process (`VERBATIM_TESTS_IN_PROCESS=1`, in [`tests/support.py`](../tests/support.py)): that is several times faster, and mutmut has to be in the process to see which test reaches which function. No assertion differs between the two ways.
 
-**What limits a mutant.** Nothing keeps it away from the rest of the disk, which is why the run belongs on a machine that is thrown away. The tests run with an empty home folder, and on Linux with at most 4 GB of address space. A mutant may run five times as long as its tests take unmutated, plus 25 seconds; after that it is stopped and counts as caught, which is what an endless loop deserves.
+**What keeps a mutant in bounds.** [`scripts/mutation-sandbox.sh`](../scripts/mutation-sandbox.sh) runs mutmut in a bubblewrap sandbox:
+
+- The file system is read-only. The one folder a mutant can change is `.mutation/tree/`, a copy of the clone that stands in the clone's place.
+- `/tmp`, `/var/tmp`, `/run` and every home folder are private and start empty, so nothing of yours can be read or deleted there.
+- There is no network, no process but its own, and none of your environment variables but `PATH` and `TERM`. It ends when `make` ends.
+
+There is no switch to go without it. On GitHub the same command runs directly, because the machine is thrown away afterwards. [`scripts/mutation-sandbox-test.sh`](../scripts/mutation-sandbox-test.sh) is part of `make test`: it plants a step that deletes `/tmp`, the home folder, the folder above the clone and the clone, checks that marker files in all four survive, and then that the same step does delete them when the sandbox is left out.
+
+`verbatim.py` itself deletes a folder only through one that it has just made, so a changed step has no path to get wrong there.
+
+The tests also run with an empty home folder, and with at most 4 GB of address space. A mutant may run five times as long as its tests take unmutated, plus 25 seconds; after that it is stopped and counts as caught, which is what an endless loop deserves.
 
 ## The result
 

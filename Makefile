@@ -30,16 +30,14 @@ images:  ## redraw the README pictures from a real session on the demo data
 	$(PYTHON) docs/readme/src/build.py
 
 # Not part of verify: it takes a while. The first run installs mutmut into .mutation/, the only thing in this
-# repository that installs anything. The tests run with an empty home folder and, on Linux, at most 4 GB of
-# memory each, because a changed loop may never stop growing.
+# repository that installs anything. A changed step can delete files, so everything after that runs through
+# scripts/mutation-sandbox.sh, which refuses where it cannot make a sandbox. Do not run mutmut without it. At most
+# 4 GB of memory each, because a changed loop may never stop growing.
+MUTATION_SANDBOX = scripts/mutation-sandbox.sh --read .mutation/venv \
+	--read "$$(.mutation/venv/bin/python -c 'import sys; print(sys.base_prefix)')"
 mutation:  ## change the code one small step at a time and see whether the tests notice (docs/mutation-testing.md)
-	@test "$$GITHUB_ACTIONS" = true || { printf '%s\n' \
-	  'make mutation does not run on your own machine for now.' \
-	  'It runs the code with one step changed at a time, and verbatim.py deletes files as part of its work: a changed' \
-	  'step can delete files outside the tests, such as everything of yours in /tmp. Nothing was started.' \
-	  'It runs on GitHub, on a machine that is thrown away afterwards: gh workflow run mutation.yml, in your fork.' >&2; exit 1; }
-	@test -x .mutation/bin/mutmut || { $(PYTHON) -m venv .mutation && .mutation/bin/python -m pip install --quiet "$(MUTMUT)"; }
-	@mkdir -p .mutation/home
-	@ulimit -v 4194304 2>/dev/null; HOME="$(CURDIR)/.mutation/home" VERBATIM_TESTS_IN_PROCESS=1 \
-	  .mutation/bin/python -m mutmut run $(MUTFLAGS) $(if $(MUTANTS),"$(MUTANTS)")
-	@$(if $(MUTANTS),:,.mutation/bin/python tests/mutation_report.py --min-score $(MUTATION_MIN))
+	@test -x .mutation/venv/bin/mutmut || { "$$($(PYTHON) -c 'import os, sys; print(os.path.realpath(sys.executable))')" -m venv .mutation/venv \
+	  && .mutation/venv/bin/python -m pip install --quiet "$(MUTMUT)"; }
+	@$(MUTATION_SANDBOX) bash -c 'ulimit -v 4194304; mkdir -p .mutation/home; \
+	  HOME="$$PWD/.mutation/home" VERBATIM_TESTS_IN_PROCESS=1 .mutation/venv/bin/python -m mutmut run "$$@"' mutmut $(MUTFLAGS) $(if $(MUTANTS),"$(MUTANTS)")
+	@$(if $(MUTANTS),:,$(MUTATION_SANDBOX) .mutation/venv/bin/python tests/mutation_report.py --min-score $(MUTATION_MIN))

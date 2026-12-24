@@ -6,7 +6,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Security
 
-- **`make mutation`, new in 2.0.1, could delete your files.** It runs `verbatim.py` with one step changed at a time, and `verbatim.py` deletes files as part of its work. One of those changes deletes everything in `/tmp` that belongs to you; it happened on a real machine. `make mutation` now refuses to start outside GitHub Actions. Using `verbatim` itself was never affected. If you ran `make mutation` from 2.0.1, look at what is missing from `/tmp`.
+- **`make mutation`, new in 2.0.1, could delete your files.** It runs `verbatim.py` with one step changed at a time, and `verbatim.py` deletes files as part of its work. One of those changes deletes everything in `/tmp` that belongs to you; it happened on a real machine. Using `verbatim` itself was never affected. If you ran `make mutation` from 2.0.1, look at what is missing from `/tmp`.
+- `make mutation` now runs only in a sandbox: a read-only file system, a private `/tmp` and home folder, no network, and a copy of the clone as the one thing it can change. It needs Linux with bubblewrap. Without a sandbox, on macOS included, it refuses to start and says why. A test plants a step that deletes `/tmp`, the home folder and the clone, and checks that all of them survive.
+- `verbatim.py` no longer deletes a folder by its name. An export is unpacked in a new temporary folder beside its destination and moved into place when it is whole, and only that temporary folder is ever deleted.
 
 ## 2.0.1 - 2026-12-24
 
