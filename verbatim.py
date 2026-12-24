@@ -24,7 +24,7 @@ AIH_* environment variables are still read, so an archive made by aih carries on
 """
 import argparse, atexit, base64, collections, datetime as dt, glob, hashlib, json, mimetypes, os, platform, re, shutil, sqlite3, sys, tempfile, time, zipfile
 
-__version__ = '2.0.1'
+__version__ = '2.0.2'
 
 
 def env(name, default=None):
