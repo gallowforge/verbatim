@@ -33,6 +33,11 @@ images:  ## redraw the README pictures from a real session on the demo data
 # repository that installs anything. The tests run with an empty home folder and, on Linux, at most 4 GB of
 # memory each, because a changed loop may never stop growing.
 mutation:  ## change the code one small step at a time and see whether the tests notice (docs/mutation-testing.md)
+	@test "$$GITHUB_ACTIONS" = true || { printf '%s\n' \
+	  'make mutation does not run on your own machine for now.' \
+	  'It runs the code with one step changed at a time, and verbatim.py deletes files as part of its work: a changed' \
+	  'step can delete files outside the tests, such as everything of yours in /tmp. Nothing was started.' \
+	  'It runs on GitHub, on a machine that is thrown away afterwards: gh workflow run mutation.yml, in your fork.' >&2; exit 1; }
 	@test -x .mutation/bin/mutmut || { $(PYTHON) -m venv .mutation && .mutation/bin/python -m pip install --quiet "$(MUTMUT)"; }
 	@mkdir -p .mutation/home
 	@ulimit -v 4194304 2>/dev/null; HOME="$(CURDIR)/.mutation/home" VERBATIM_TESTS_IN_PROCESS=1 \

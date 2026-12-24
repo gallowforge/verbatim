@@ -22,7 +22,7 @@ Some things Verbatim will not take, because the README promises the opposite:
 - `git` and `make`.
 - `rsync` for the tests that pull other machines and for the demo. Without it they are skipped.
 
-No test needs root, a network, an account or a model. Only `make mutation` installs something, into `.mutation/` in the clone.
+No test needs root, a network, an account or a model, and none installs anything.
 
 ## Your first change
 
@@ -68,7 +68,7 @@ The suite is `unittest`, with nothing installed. Each test builds a temporary ho
 | One file | `python3 -m unittest discover -s tests -p test_search.py` | Nothing else |
 | One test | `python3 -m unittest discover -s tests -k test_accents` | Nothing else |
 | Every file compiles | `make compile` | Nothing else |
-| Mutation | `make mutation` | Python 3.10 or newer and a download of mutmut on the first run |
+| Mutation | The `mutation` workflow on GitHub | It refuses to run on your own machine, see below |
 | Speed | `make bench` | `rsync` |
 
 The README's table says what each file in `tests/` proves. Two of them hold the project to its own words:
@@ -78,15 +78,15 @@ The README's table says what each file in `tests/` proves. Two of them hold the 
 
 ### Mutation testing
 
-`make mutation` changes `verbatim.py` and `mine.py` one small step at a time and runs the tests against each change; a change that no test notices is a gap. [docs/mutation-testing.md](docs/mutation-testing.md) has the scope, the score and the reason for every change left alive.
+**Mutation testing can delete files.** `verbatim.py` deletes files as part of its work, and a mutation run executes it with one step changed at a time. A changed step can delete files outside the tests: in one run on Linux it deleted everything in `/tmp` that belonged to the user who ran it. So `make mutation` refuses to start on your own machine. Do not run mutmut by hand either. If you ran `make mutation` in 2.0.1, look at what is missing from `/tmp`.
+
+The run changes `verbatim.py` and `mine.py` one small step at a time and runs the tests against each change; a change that no test notices is a gap. [docs/mutation-testing.md](docs/mutation-testing.md) has the scope, the score and the reason for every change left alive.
 
 ```bash
-make mutation                              # one worker for every core
-make mutation MUTFLAGS=--max-children=2    # two at a time
-make mutation MUTANTS='verbatim.x_slug__*' # the changes to one function
+gh workflow run mutation.yml    # in your fork, on a machine of GitHub's that is thrown away afterwards
 ```
 
-It prints the score of each file, writes `mutants/report.txt` with every change that was not caught, and fails when the score is under the bar in the `Makefile`. A full run takes about an hour on four cores; a run that is stopped carries on where it left off. It is not part of `make verify` or of CI on a push: a workflow runs it once a week and on request.
+It prints the score of each file, writes `mutants/report.txt` with every change that was not caught, and fails when the score is under the bar in the `Makefile`. A full run takes about an hour on four cores. It is not part of `make verify` or of CI on a push: the workflow runs once a week and on request.
 
 If your change adds a survivor, write the test that catches it, or add it to the table in the doc with the reason it cannot be caught.
 
