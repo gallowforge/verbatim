@@ -1,6 +1,7 @@
 """Damaged and unexpected input. The rule under test: a source that cannot be read is reported, the run
 exits 1, everything else is still imported, and what the archive already held from that source stays."""
 import json
+import os
 import zipfile
 
 from support import (REPO, ArchiveCase, Transcript, age, gpt_chat, gpt_export, gpt_zip, make_zip, uid, web_chat, web_export,
@@ -128,6 +129,16 @@ class TruncatedInInbox(ArchiveCase):
             self.ar.ok('collect')
             self.assertEqual([c['name'] for c in json.loads((stash / name / 'conversations.json').read_text(encoding='utf-8'))], [title])
             self.assertEqual(sorted(p.name for p in stash.iterdir()), [name, 'zips'])
+
+    def test_an_export_is_unpacked_beside_its_place_where_no_importer_looks(self):
+        beside = self.ar.sources / 'chatgpt' / 'alex'
+        beside.mkdir(parents=True)
+        with self.ar.module().scratch(str(beside)) as tmp:
+            self.assertEqual((os.path.dirname(tmp), os.path.basename(tmp)[:11]), (str(beside), '.unpacking-'))
+            with open(os.path.join(tmp, 'conversations.json'), 'w') as fh:
+                fh.write('[{"mapping": ')  # half of it so far
+            self.ar.build()
+        self.assertEqual(list(beside.iterdir()), [])
 
     def test_no_folder_is_deleted_by_its_name(self):
         for tool in ('verbatim.py', 'mine.py'):

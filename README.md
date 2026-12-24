@@ -349,7 +349,7 @@ One command runs everything CI runs:
 make verify
 ```
 
-It compiles every Python file and runs the 455 tests below with every warning turned into an error. The tests use only the standard library. Each one builds a throwaway archive from invented files in the real formats and runs the real commands on it.
+It compiles every Python file and runs the 456 tests below with every warning turned into an error. The tests use only the standard library. Each one builds a throwaway archive from invented files in the real formats and runs the real commands on it.
 
 | Suite | Tests | What it proves | Command |
 | --- | --- | --- | --- |
@@ -357,7 +357,7 @@ It compiles every Python file and runs the 455 tests below with every warning tu
 | ChatGPT importer | 19 | The `mapping` tree, regenerated answers, code and its output, images, split and repeated exports, two accounts | `python3 -m unittest discover -s tests -p test_chatgpt.py` |
 | Claude Code importer | 19 | Sessions, subagents, pasted images, system noise, resumed sessions, titles | `python3 -m unittest discover -s tests -p test_claude_code.py` |
 | Build | 22 | Collecting twice changes nothing, changed sources only, removed sources, the atomic full rebuild, upgrades of an old database | `python3 -m unittest discover -s tests -p test_build.py` |
-| Damage | 29 | Truncated exports, damaged zips, what lies beside them, unknown formats, half an emoji, cut-off lines, a missing parent, a broken config | `python3 -m unittest discover -s tests -p test_damage.py` |
+| Damage | 30 | Truncated exports, damaged zips, what lies beside them, unknown formats, half an emoji, cut-off lines, a missing parent, a broken config | `python3 -m unittest discover -s tests -p test_damage.py` |
 | Markdown copy | 13 | Front matter, folding, branches, renamed chats, links to files, unsafe titles | `python3 -m unittest discover -s tests -p test_markdown.py` |
 | Search | 41 | Matching, BM25 order, title matches, quoting, FTS5 syntax, every filter, colour, terminal width, read-only copies | `python3 -m unittest discover -s tests -p test_search.py` |
 | Check | 15 | Safe and not safe, the integrity check, a damaged index, a missing Markdown file, a damaged database file | `python3 -m unittest discover -s tests -p test_check.py` |
