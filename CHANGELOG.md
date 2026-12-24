@@ -2,6 +2,21 @@
 
 All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Added
+
+- `make mutation` changes `verbatim.py` and `mine.py` one small step at a time and runs the tests against each change. [docs/mutation-testing.md](docs/mutation-testing.md) has the scope, the score and the reason for every change the tests do not catch. A workflow runs it once a week and on request, and fails when the score drops.
+- 135 tests, written against the changes the first of those runs let through: whole records and database rows, whole outputs, the help of every command, every decision of `mine.py`. The suite is now 447 tests.
+- [CONTRIBUTING.md](CONTRIBUTING.md): how to set up a clone, what the tests need, what CI runs and what a change needs.
+
+### Fixed
+
+- A Claude Code session whose first prompt has several lines got a title of several lines. That broke its row in `INDEX.md`, the heading of its Markdown copy and the three-line search result. The title is now one line. A session already in the archive gets it with `verbatim build --full`.
+- Links in `INDEX.md` and in the Markdown copies led nowhere when the path had a `#`, a `%` or a parenthesis in it, as a chat titled `Issue #12` has.
+- `mine.py` took a reply from the model with no list in it for "nothing found" and marked its messages as mined, so they were never read again. It now asks again on the next run.
+- `mine.py status` counted a fact that was extracted twice as waiting for ever after it had been reconciled.
+
 ## 2.0.0 - 2026-12-24
 
 **aih is now Verbatim.** The tool has a new name and a new command, `verbatim`. Nothing you have stops working: the `aih` command is still there, and an existing `archive.db`, `aih.config.json`, `AIH_*` environment variables and installed `aih-collect` timer are still read. A new archive gets `verbatim.db` and `verbatim.config.json`.
