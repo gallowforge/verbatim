@@ -89,7 +89,7 @@ class Helpers(ArchiveCase):
         NoFts5.error = self.v.sqlite3.OperationalError
         with self.assertRaises(SystemExit) as stop:
             self.v.need_fts5(NoFts5())
-        self.assertIn('needs SQLite 3.27 or newer with FTS5', str(stop.exception))
+        self.assertIn('.\n  Verbatim needs SQLite 3.27 or newer with FTS5', str(stop.exception))
         self.assertIn('no such module: fts5', str(stop.exception))
 
     def test_the_fts5_probe_leaves_nothing_behind(self):

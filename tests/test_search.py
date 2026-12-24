@@ -258,6 +258,8 @@ class InATerminal(ArchiveCase):
             for ln in snippets:
                 self.assertLess(len(ln), columns, ln)
                 self.assertIn('needle', ln)
+            if columns == 60:  # and the room there is, is used
+                self.assertEqual(max(map(len, snippets)), 59)
 
     def test_the_match_is_coloured_in_a_terminal(self):
         raw, _ = self.shown(88)

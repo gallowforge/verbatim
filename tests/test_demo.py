@@ -15,7 +15,7 @@ import sys
 import tempfile
 import unittest
 
-from support import HAVE_RSYNC, REPO
+from support import HAVE_RSYNC, REPO, run_script
 
 
 @unittest.skipUnless(HAVE_RSYNC, 'the demo pulls two machines with rsync')
@@ -39,8 +39,7 @@ class Demo(unittest.TestCase):
         e = {'HOME': str(cls.home), 'PATH': f'{cls.home / ".demo" / "bin"}{os.pathsep}{os.environ["PATH"]}',
              'LANG': 'C.UTF-8', 'TZ': 'UTC', 'PYTHONIOENCODING': 'utf-8', 'PYTHONDONTWRITEBYTECODE': '1'}
         e.update(env or {})
-        return subprocess.run([sys.executable, str(cls.root / cmd), *args], capture_output=True, text=True,
-                              encoding='utf-8', env=e, cwd=cls.root)
+        return run_script(cls.root / cmd, args, e, cls.root)
 
     def out(self, *args, **kw):
         r = self.run_cmd(*args, **kw)

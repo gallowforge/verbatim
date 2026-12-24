@@ -20,7 +20,7 @@ import zipfile
 from support import HAVE_RSYNC, REPO, in_terminal
 
 README = (REPO / 'README.md').read_text(encoding='utf-8')
-PAGES = [REPO / 'README.md', REPO / 'CHANGELOG.md', REPO / 'SECURITY.md', REPO / 'CLAUDE.md',
+PAGES = [REPO / 'README.md', REPO / 'CONTRIBUTING.md', REPO / 'CHANGELOG.md', REPO / 'SECURITY.md', REPO / 'CLAUDE.md',
          *sorted((REPO / 'docs').rglob('*.md'))]
 MARK = '<!-- verified by tests/test_readme.py'
 

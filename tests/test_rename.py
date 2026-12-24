@@ -1,10 +1,8 @@
 """aih became Verbatim in version 2. The old command, file names and environment variables keep working, and an
 archive made by aih carries on without losing or re-importing anything."""
 import os
-import subprocess
-import sys
 
-from support import REPO, ArchiveCase, Transcript, gpt_chat, gpt_export, web_chat, web_export, web_zip
+from support import REPO, ArchiveCase, Transcript, gpt_chat, gpt_export, run_script, web_chat, web_export, web_zip
 
 
 def fill(ar):
@@ -116,11 +114,11 @@ class ArchiveElsewhere(ArchiveCase):
         s.user('A prompt.')
         s.write(data / 'sources' / 'claude-code' / 'desk')
         env = dict(os.environ, VERBATIM_HOME=str(data), HOME=str(self.ar.home))
-        r = subprocess.run([sys.executable, str(REPO / 'verbatim.py'), 'build'], capture_output=True, text=True, env=env)
+        r = run_script(REPO / 'verbatim.py', ['build'], env, REPO)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertTrue((data / 'verbatim.db').is_file())
         self.assertTrue((data / 'INDEX.md').is_file())
         self.assertEqual(len(list((data / 'chats').rglob('*.md'))), 1)
-        shown = subprocess.run([sys.executable, str(REPO / 'verbatim.py'), 'show', s.sid[:8]], capture_output=True, text=True, env=env)
+        shown = run_script(REPO / 'verbatim.py', ['show', s.sid[:8]], env, REPO)
         self.assertTrue(shown.stdout.startswith(str(data.resolve())), shown.stdout)
         self.assertFalse((REPO / 'verbatim.db').exists())

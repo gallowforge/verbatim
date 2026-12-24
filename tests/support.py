@@ -2,10 +2,17 @@
 
 Everything here is invented: people called Alex and Sam, example.com, harmless topics. No test
 reads anything outside the temporary folder it creates.
+
+A test runs the real command in a process of its own. With VERBATIM_TESTS_IN_PROCESS=1, which
+`make mutation` sets, the command runs inside the test process instead. The assertions are the same. It is
+faster, and the mutation tool can see which functions each test reaches.
 """
 import contextlib
+import copy
 import datetime as dt
+import functools
 import importlib.util
+import io
 import json
 import os
 import pathlib
@@ -15,6 +22,10 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import threading
+import time
+import traceback
+import types
 import unittest
 import uuid
 import zipfile
@@ -55,6 +66,84 @@ def age(path, seconds=600):
     return path
 
 
+# ---------------------------------------------------------------- running a command
+IN_PROCESS = os.environ.get('VERBATIM_TESTS_IN_PROCESS') == '1'
+
+
+@functools.lru_cache(maxsize=None)
+def compiled(name):
+    path = REPO / name
+    return compile(path.read_text(encoding='utf-8'), str(path), 'exec')
+
+
+def fresh_module(name, file):
+    """verbatim.py or mine.py, executed anew: it reads its settings and folders while it is imported."""
+    mod = types.ModuleType(name)
+    mod.__file__ = str(file)
+    exec(compiled(name + '.py'), mod.__dict__)
+    return mod
+
+
+@contextlib.contextmanager
+def as_process(argv, env, cwd, out, err):
+    """This process, looking to the code inside like a new one that was started with these arguments."""
+    old = dict(os.environ), os.getcwd(), sys.argv, sys.stdout, sys.stderr, list(sys.path), sys.modules.get('verbatim')
+    os.environ.clear()
+    os.environ.update(env)
+    time.tzset()
+    os.chdir(cwd)
+    sys.argv, sys.stdout, sys.stderr = argv, out, err
+    try:
+        yield
+    finally:
+        sys.argv, sys.stdout, sys.stderr = old[2:5]
+        sys.path[:] = old[5]
+        sys.modules.pop('verbatim', None)
+        if old[6]:
+            sys.modules['verbatim'] = old[6]
+        os.chdir(old[1])
+        os.environ.clear()
+        os.environ.update(old[0])
+        time.tzset()
+
+
+def exit_status(script, args, env, cwd, out, err):
+    """Run a script the way the interpreter would and return its exit status."""
+    at_exit = []
+    with as_process([str(script), *args], env, cwd, out, err):
+        try:
+            mod = fresh_module('verbatim', script.parent / 'verbatim.py')
+            mod.atexit = types.SimpleNamespace(register=at_exit.append)
+            if script.name == 'mine.py':
+                sys.modules['verbatim'] = mod
+                fresh_module('mine', script).main()
+                code = 0
+            else:
+                code = 1 if mod.main() else 0
+        except SystemExit as e:
+            code = e.code
+        except Exception:
+            traceback.print_exc()
+            code = 1
+        finally:
+            for close in reversed(at_exit):
+                close()
+        if code is not None and not isinstance(code, int):
+            print(code, file=err)
+            code = 1
+    return code or 0
+
+
+def run_script(script, args, env, cwd):
+    """`python3 <script> <args>`. Returns the finished process: .returncode, .stdout, .stderr."""
+    argv = [sys.executable, str(script), *args]
+    if not IN_PROCESS:
+        return subprocess.run(argv, capture_output=True, text=True, encoding='utf-8', env=env, cwd=cwd)
+    out, err = io.StringIO(), io.StringIO()
+    code = exit_status(pathlib.Path(script), args, env, cwd, out, err)
+    return subprocess.CompletedProcess(argv, code, out.getvalue(), err.getvalue())
+
+
 # ---------------------------------------------------------------- the archive under test
 class Archive:
     """A temporary home folder with a copy of verbatim.py in it, run the way a user runs it."""
@@ -76,7 +165,7 @@ class Archive:
         self.machine = machine
         # The test machine's own hostname must not leak into source names: map it to a fixed one.
         self.config = {'user_name': 'Alex', 'hostnames': {platform.node(): machine}}
-        self.config.update(config or {})
+        self.config.update(copy.deepcopy(config or {}))
         self.write_config()
 
     def write_config(self, name='verbatim.config.json'):
@@ -86,13 +175,12 @@ class Archive:
     def db_path(self):
         return next((p for p in (self.root / 'verbatim.db', self.root / 'archive.db') if p.exists()), self.root / 'verbatim.db')
 
-    def run(self, *args, cmd='verbatim', env=None, script=None):
-        """Run one command. Returns the finished process: .returncode, .stdout, .stderr."""
+    def run(self, *args, cmd='verbatim', env=None, script=None, cwd=None):
+        """Run one command, in the archive's folder or in cwd. Returns the finished process: .returncode, .stdout, .stderr."""
         e = {'HOME': str(self.home), 'PATH': f'{self.bin}{os.pathsep}{os.environ["PATH"]}', 'LANG': 'C.UTF-8', 'TZ': 'UTC',
              'PYTHONIOENCODING': 'utf-8', 'PYTHONDONTWRITEBYTECODE': '1'}
         e.update(env or {})
-        return subprocess.run([sys.executable, str(script or self.root / cmd), *map(str, args)],
-                              capture_output=True, text=True, encoding='utf-8', env=e, cwd=self.root)
+        return run_script(script or self.root / cmd, [str(a) for a in args], e, cwd or self.root)
 
     def ok(self, *args, **kw):
         """Run a command that must succeed; returns what it printed."""
@@ -154,6 +242,10 @@ class Archive:
 
     def module(self):
         """The copy of verbatim.py, imported, for tests of single functions."""
+        if IN_PROCESS:
+            with as_process(sys.argv, {k: v for k, v in os.environ.items() if not k.startswith(('VERBATIM_', 'AIH_'))},
+                            os.getcwd(), sys.stdout, sys.stderr):
+                return fresh_module('verbatim', self.root / 'verbatim.py')
         spec = importlib.util.spec_from_file_location(f'verbatim_under_test_{self.tmp.name}', self.root / 'verbatim.py')
         mod = importlib.util.module_from_spec(spec)
         old = {k: os.environ.pop(k, None) for k in list(os.environ) if k.startswith(('VERBATIM_', 'AIH_'))}
@@ -162,6 +254,13 @@ class Archive:
         finally:
             os.environ.update({k: v for k, v in old.items() if v is not None})
         return mod
+
+
+    def miner(self):
+        """The copy of mine.py, imported, with this archive's home folder as its own."""
+        with as_process([str(self.root / 'mine.py')], {'HOME': str(self.home), 'PATH': str(self.bin), 'TZ': 'UTC'}, self.root, sys.stdout, sys.stderr):
+            sys.modules['verbatim'] = fresh_module('verbatim', self.root / 'verbatim.py')
+            return fresh_module('mine', self.root / 'mine.py')
 
 
 class ArchiveCase(unittest.TestCase):
@@ -385,7 +484,17 @@ def in_terminal(argv, env, cwd, columns=88, rows=40):
     master, slave = pty.openpty()
     try:
         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', rows, columns, 0, 0))
-        proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=slave, stderr=slave, env=env, cwd=cwd, close_fds=True)
+        if IN_PROCESS:  # the size comes from COLUMNS: this process is not attached to that terminal
+            tty = open(os.dup(slave), 'w', encoding='utf-8')
+
+            def work():
+                with tty:
+                    exit_status(pathlib.Path(argv[1]), argv[2:], dict(env, COLUMNS=str(columns), LINES=str(rows)), cwd, tty, tty)
+            proc = threading.Thread(target=work)
+            proc.wait = proc.join
+            proc.start()
+        else:
+            proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=slave, stderr=slave, env=env, cwd=cwd, close_fds=True)
         os.close(slave)
         slave = None
         chunks = []
