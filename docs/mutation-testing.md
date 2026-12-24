@@ -41,14 +41,14 @@ The tests also run with an empty home folder, and with at most 4 GB of address s
 
 ## The result
 
-The score is mutants caught over mutants generated. Every mutant was reached by at least one test.
+The score is mutants caught over mutants generated. Every mutant was reached by at least one test. The figures and the list of what is left are those of release 2.0.1, the last full run.
 
 | | Generated | Killed | Timed out | Survived | Score |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | First run, 312 tests | 5,909 | 4,404 | 7 | 1,498 | 74.6% |
-| Now, 447 tests | 5,907 | 5,626 | 5 | 276 | 95.3% |
+| Release 2.0.1, 447 tests | 5,907 | 5,626 | 5 | 276 | 95.3% |
 
-By file, now:
+By file, in 2.0.1:
 
 | File | Generated | Killed | Timed out | Survived | Score |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -78,6 +78,6 @@ The five that timed out are loops that no longer end, which is the right way for
 
 ## The weekly run
 
-[`.github/workflows/mutation.yml`](../.github/workflows/mutation.yml) runs `make mutation` once a week and when it is started by hand, in one job, and keeps `mutants/report.txt` as an artifact. It is not part of CI on a push. It fails when the score is under 94%, the bar set as `MUTATION_MIN` in the [`Makefile`](../Makefile): a little under today's score, so a change that adds code without tests for it shows up within a week.
+[`.github/workflows/mutation.yml`](../.github/workflows/mutation.yml) runs `make mutation` once a week and when it is started by hand, in one job, and keeps `mutants/report.txt` as an artifact. It is not part of CI on a push. It fails when the score is under 94%, the bar set as `MUTATION_MIN` in the [`Makefile`](../Makefile): a little under the score above, so a change that adds code without tests for it shows up within a week.
 
 A new survivor is either a missing test or belongs in the table above. Write the test, or add the line that says why not.

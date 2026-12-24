@@ -250,8 +250,8 @@ class Miner(ArchiveCase):
         for words in ('rate_limit_error', 'RateLimitError', 'Rate exceeded', 'API error 529: usage'):
             error, _, waits, m = self.call(*[{'is_error': True, 'result': words}] * 3)
             self.assertEqual((type(error), waits), (m.LimitReached, [60, 120]), words)
-        error, _, _, _ = self.call('not json', 'not json', 'z' * 600)
-        self.assertEqual(str(error), ('z' * 600 + ' and an error')[-500:][:300])
+        error, _, _, _ = self.call('not json', 'not json', '0123456789' * 60)
+        self.assertEqual(str(error), ('0123456789' * 60 + ' and an error')[-500:][:300])
 
     # ------------------------------------------------------------ what is waiting
     def test_what_is_waiting_to_be_mined(self):

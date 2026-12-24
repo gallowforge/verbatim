@@ -429,7 +429,15 @@ def scratch(folder):
 def set_aside(path, tmp):
     """Move a folder that is being replaced into the scratch folder, to go with it."""
     if os.path.isdir(path):
-        os.replace(path, os.path.join(tmp, 'old ' + os.path.basename(path)))
+        os.replace(path, os.path.join(tmp, os.path.basename(path)))
+
+
+def extract(z, tmp):
+    """Unpack a zip in the scratch folder. The name starts with a dot because no export that is imported does."""
+    new = os.path.join(tmp, '.new')
+    with zipfile.ZipFile(z) as zf:
+        zf.extractall(new)
+    return new
 
 
 def unpack_zip(z):
@@ -439,9 +447,7 @@ def unpack_zip(z):
     if os.path.isdir(out):
         return out
     with scratch(os.path.dirname(z)) as tmp:
-        new = os.path.join(tmp, 'export')
-        with zipfile.ZipFile(z) as zf:
-            zf.extractall(new)
+        new = extract(z, tmp)
         set_aside(out + '.partial', tmp)  # versions before 2.0.2 left one when they were killed
         os.replace(new, out)
     return out
@@ -1192,13 +1198,11 @@ def route_one(path, log):
             n += 1  # another export under a name already used: keep both
             copy = os.path.join(dest, f'{stem}-{n}.zip')
         with scratch(dest) as tmp:  # all of it or none of it: a damaged export stays in the inbox and out of sources/
-            new = os.path.join(tmp, 'export.zip')
-            shutil.copy2(path, new)
-            unpacked = unpack_zip(new)
-            for cj in gpt_files(unpacked):
+            new = extract(path, tmp)
+            for cj in gpt_files(new):
                 read_chats(cj, 'mapping', 'ChatGPT', os.path.basename(cj))
-            os.replace(new, copy)
-            os.replace(unpacked, copy[:-4])
+            os.replace(shutil.copy2(path, tmp), copy)
+            os.replace(new, copy[:-4])
         log.append(f'inbox: {name} → ChatGPT account "{acct}"')
         return 'chatgpt'
     if kind == 'claude' or re.match(rf"({'|'.join(CLAUDE_PARTS)})-\d+\.zip$", name):
@@ -1232,9 +1236,7 @@ def stash_claude(path, name, log):
     part = without_zip(name)
     final = os.path.join(dest, part)
     with scratch(dest) as tmp:
-        new = os.path.join(tmp, 'export')
-        with zipfile.ZipFile(path) as zf:
-            zf.extractall(new)
+        new = extract(path, tmp)
         found = glob.glob(os.path.join(new, '**', 'conversations.json'), recursive=True)
         for c in found:
             data = read_chats(c, 'uuid', 'claude.ai', 'conversations.json')  # cut short: nothing is filed, the zip stays in the inbox

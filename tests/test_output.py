@@ -847,6 +847,9 @@ class InboxDecisions(ArchiveCase):
         (self.ar.inbox / 'manifest-b-2026-05-02-08-16.json').write_text('{}')
         (self.ar.inbox / 'manifest-undated.json').write_text('{}')
         self.assertEqual(v.export_stamp(str(old), 'conversations-1.zip'), '2026-05-02-0816')
+        for name in ('manifest-a-2026-04-02-08-15.json', 'manifest-c-2026-06-02-08-17.json', 'manifest-b-2026-05-02-08-16.json'):
+            (self.ar.inbox / name).write_text('{}')
+        self.assertEqual(v.export_stamp(str(old), 'conversations-1.zip'), '2026-06-02-0817')  # the last of several by name
         self.assertEqual(v.export_stamp(str(old), 'data-2026-03-05-14-30-59-batch-0000.zip'), '2026-03-05-1430')  # its own date, not the manifest's
 
     def test_what_is_left_alone_and_why(self):
@@ -922,6 +925,27 @@ class InboxDecisions(ArchiveCase):
         self.assertIn('inbox: could not import claude.zip: conversations.json is not a claude.ai export this version reads', out)
         self.assertRegex(out, r"inbox: could not import gpt\.zip: .*(picture\.bin|decompressing)")
         self.assertEqual(list((self.ar.sources / 'chatgpt' / 'alex').iterdir()), [])
+
+    def test_each_file_is_named_for_what_it_is_and_unpacked_where_it_goes(self):
+        v = self.ar.module()
+        places, scratch = [], v.scratch
+        v.scratch = lambda folder: places.append(os.path.relpath(folder, v.SRC)) or scratch(folder)
+        self.drop('chat.zip', {'conversations.json': json.dumps([gpt_chat('g', 'G', QA_GPT)])})
+        web_zip(self.ar.inbox / 'data-2026-03-05-14-30-59-batch-0000.zip', [web_chat('c', 'C', QA)])
+        (self.ar.inbox / 'manifest-0a-1-0b-2026-03-05-14-30.json').write_text('{}')
+        (self.ar.inbox / 'notes.txt').write_text('x')
+        nowhere = self.ar.tmp / 'nowhere'  # nothing may be written to the folder the command is started in
+        nowhere.mkdir()
+        nowhere.chmod(0o555)
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(nowhere)
+        kinds = {p.name.split('-')[0]: v.route_one(str(p), []) for p in sorted(self.ar.inbox.iterdir())}
+        self.assertEqual(kinds, {'chat.zip': 'chatgpt', 'data': 'claude', 'manifest': 'manifest', 'notes.txt': None})
+        self.assertEqual(v.route_one(str(self.ar.inbox / 'chat.zip'), []), 'chatgpt')  # there already
+        self.assertEqual(places, ['chatgpt/account', 'claude-web/official-export-2026-03-05-1430'])
+        v.unpack_zip(str(make_zip(self.ar.sources / 'chatgpt' / 'account' / 'later.zip', {'a': 'b'})))
+        self.assertEqual(places[2:], ['chatgpt/account'])
+        self.assertEqual(list(nowhere.iterdir()), [])
 
     def test_a_file_is_left_for_two_minutes(self):
         self.ar.inbox.mkdir()

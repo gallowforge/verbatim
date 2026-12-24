@@ -349,7 +349,7 @@ One command runs everything CI runs:
 make verify
 ```
 
-It compiles every Python file and runs the 456 tests below with every warning turned into an error. The tests use only the standard library. Each one builds a throwaway archive from invented files in the real formats and runs the real commands on it.
+It compiles every Python file and runs the 457 tests below with every warning turned into an error. The tests use only the standard library. Each one builds a throwaway archive from invented files in the real formats and runs the real commands on it.
 
 | Suite | Tests | What it proves | Command |
 | --- | --- | --- | --- |
@@ -366,7 +366,7 @@ It compiles every Python file and runs the 456 tests below with every warning tu
 | End to end | 31 | The whole demo: three machines, two exports, every command | `python3 -m unittest discover -s tests -p test_demo.py` |
 | This README | 14 | Every session, count and link on this page, against the tool and the files | `python3 -m unittest discover -s tests -p test_readme.py` |
 | Whole records | 38 | Every field, database row and Markdown line of chats that use everything in each format | `python3 -m unittest discover -s tests -p test_records.py` |
-| Whole outputs | 88 | What every command prints, line by line, and each decision of an import at its boundary | `python3 -m unittest discover -s tests -p test_output.py` |
+| Whole outputs | 89 | What every command prints, line by line, and each decision of an import at its boundary | `python3 -m unittest discover -s tests -p test_output.py` |
 | Mining | 24 | `mine.py` against a stand-in for the model: what is sent, what is never sent, what is written | `python3 -m unittest discover -s tests -p test_mine.py` |
 | Shipped files | 17 | The systemd units (checked by `systemd-analyze` where it exists), the launchd agent, the example config, the launchers, the sandbox of the mutation run | `python3 -m unittest discover -s tests -p test_contrib.py` |
 | Helpers | 14 | File names, fences, time stamps, fingerprints, the SQLite check | `python3 -m unittest discover -s tests -p test_helpers.py` |
