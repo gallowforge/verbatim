@@ -33,14 +33,14 @@ The score is mutants caught over mutants generated. Every mutant was reached by 
 | | Generated | Killed | Timed out | Survived | Score |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | First run, 312 tests | 5,909 | 4,404 | 7 | 1,498 | 74.6% |
-| Now, 447 tests | 5,907 | 5,625 | 6 | 276 | 95.3% |
+| Now, 447 tests | 5,907 | 5,626 | 5 | 276 | 95.3% |
 
 By file, now:
 
 | File | Generated | Killed | Timed out | Survived | Score |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | `mine.py` | 673 | 658 | 0 | 15 | 97.8% |
-| `verbatim.py` | 5,234 | 4,967 | 6 | 261 | 95.0% |
+| `verbatim.py` | 5,234 | 4,968 | 5 | 261 | 95.0% |
 
 **What the first run found.** What is stored and what is found again was already held well. The gaps were around it: the wording of most messages was matched by a word or not at all, no test read a whole record of each importer, `mine.py` had 11 tests, and most decisions about a file in the inbox were tested on one side only. The 135 tests added since compare whole records ([`tests/test_records.py`](../tests/test_records.py)) and whole outputs ([`tests/test_output.py`](../tests/test_output.py)), and take `mine.py` apart with the model replaced.
 
@@ -61,7 +61,7 @@ Each one was read. None of them shows a chat stored wrongly or not found; they f
 | One more at the edge | 17 | `<` for `<=` on a clock that never stands still, thirty days of 86,401 seconds, a file read in blocks of another size, a snippet as wide as the window cut to the width it already has |
 | Names and order nobody sees | 10 | The ending of a temporary file that is renamed a moment later, the separator inside a fingerprint, the mark around a match before it becomes a colour, the row order of two chats of one source when one has no date |
 
-The six that timed out are loops that no longer end, which is the right way for them to be caught.
+The five that timed out are loops that no longer end, which is the right way for them to be caught. From one run to the next, one of them can count as killed instead of timed out; the score is the same.
 
 ## The weekly run
 
