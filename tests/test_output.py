@@ -1,6 +1,7 @@
 """What each command says and does, to the letter: whole outputs where the other files look for one line in them,
 and the small decisions behind an import, each at its boundary."""
 import argparse
+import contextlib
 import datetime as dt
 import io
 import json
@@ -933,14 +934,16 @@ class InboxDecisions(ArchiveCase):
         self.drop('chat.zip', {'conversations.json': json.dumps([gpt_chat('g', 'G', QA_GPT)])})
         web_zip(self.ar.inbox / 'data-2026-03-05-14-30-59-batch-0000.zip', [web_chat('c', 'C', QA)])
         (self.ar.inbox / 'manifest-0a-1-0b-2026-03-05-14-30.json').write_text('{}')
+        tarfile.open(self.ar.inbox / 'claude-files-01.tar', 'w').close()
         (self.ar.inbox / 'notes.txt').write_text('x')
         nowhere = self.ar.tmp / 'nowhere'  # nothing may be written to the folder the command is started in
         nowhere.mkdir()
         nowhere.chmod(0o555)
         self.addCleanup(os.chdir, os.getcwd())
         os.chdir(nowhere)
-        kinds = {p.name.split('-')[0]: v.route_one(str(p), []) for p in sorted(self.ar.inbox.iterdir())}
-        self.assertEqual(kinds, {'chat.zip': 'chatgpt', 'data': 'claude', 'manifest': 'manifest', 'notes.txt': None})
+        with contextlib.redirect_stdout(io.StringIO()):  # ingest says how many files a tar held
+            kinds = {p.name.split('-')[0]: v.route_one(str(p), []) for p in sorted(self.ar.inbox.iterdir())}
+        self.assertEqual(kinds, {'chat.zip': 'chatgpt', 'claude': 'tar', 'data': 'claude', 'manifest': 'manifest', 'notes.txt': None})
         self.assertEqual(v.route_one(str(self.ar.inbox / 'chat.zip'), []), 'chatgpt')  # there already
         self.assertEqual(places, ['chatgpt/account', 'claude-web/official-export-2026-03-05-1430'])
         v.unpack_zip(str(make_zip(self.ar.sources / 'chatgpt' / 'account' / 'later.zip', {'a': 'b'})))
